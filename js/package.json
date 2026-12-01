@@ -15,11 +15,11 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "flarum-webpack-config": "^3.0.0",
+    "flarum-webpack-config": "^3.1.1",
     "flarum-tsconfig": "^2.0.0",
     "prettier": "^3.6.2",
     "typescript": "^5.9.3",
-    "webpack": "^5.65.0",
+    "webpack": "^5.113.0",
     "webpack-cli": "^4.9.1"
   }
 }
