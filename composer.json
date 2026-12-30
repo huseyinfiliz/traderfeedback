@@ -24,7 +24,7 @@
     },
     "require": {
         "php": "^8.3 || ^8.4",
-        "flarum/core": "^2.0.0"
+        "flarum/core": "^2.1"
     },
     "suggest": {
         "flarum/audit": "Logs trader feedback moderation actions in the moderator audit log."
@@ -67,9 +67,9 @@
     "require-dev": {
         "flarum/audit": "^2.0",
         "flarum/lock": "^2.0",
-        "flarum/phpstan": "^2.0.0",
+        "flarum/phpstan": "^2.1",
         "flarum/tags": "^2.0",
-        "flarum/testing": "^2.0.0"
+        "flarum/testing": "^2.1"
     },
     "scripts": {
         "analyse:phpstan": "phpstan analyse",
