@@ -27,7 +27,9 @@
         "flarum/core": "^2.1"
     },
     "suggest": {
-        "flarum/audit": "Logs trader feedback moderation actions in the moderator audit log."
+        "flarum/audit": "Logs trader feedback moderation actions in the moderator audit log.",
+        "flarum/lock": "Enables restricting trader feedback to locked discussions.",
+        "flarum/tags": "Enables tag-based filtering for trader badges and feedback actions."
     },
     "autoload": {
         "psr-4": {
@@ -44,7 +46,15 @@
                 "color": "#fff"
             },
             "optional-dependencies": [
-                "flarum/audit"
+                "flarum/audit",
+                "flarum/lock",
+                "flarum/tags"
+            ],
+            "database-support": [
+                "mysql",
+                "mariadb",
+                "sqlite",
+                "pgsql"
             ]
         },
         "flarum-cli": {
