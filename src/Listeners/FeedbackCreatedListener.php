@@ -8,13 +8,15 @@ use HuseyinFiliz\TraderFeedback\Notifications\FeedbackNeedsApprovalBlueprint;
 use HuseyinFiliz\TraderFeedback\Notifications\NewFeedbackBlueprint;
 use HuseyinFiliz\TraderFeedback\Services\ModeratorNotificationSyncer;
 use HuseyinFiliz\TraderFeedback\Services\StatsService;
+use HuseyinFiliz\TraderFeedback\Services\UserSlugResolver;
 
 class FeedbackCreatedListener
 {
     public function __construct(
         protected NotificationSyncer $notifications,
         protected StatsService $stats,
-        protected ModeratorNotificationSyncer $moderatorNotifications
+        protected ModeratorNotificationSyncer $moderatorNotifications,
+        protected UserSlugResolver $slugs
     ) {
     }
 
@@ -30,6 +32,8 @@ class FeedbackCreatedListener
             $feedback->load('fromUser');
         }
 
+        $toUserSlug = $this->slugs->forUser($feedback->toUser);
+
         if ($feedback->is_approved) {
             // Stats update
             $this->updateUserStats($feedback->to_user_id);
@@ -37,14 +41,14 @@ class FeedbackCreatedListener
             // Notify feedback recipient
             if ($feedback->toUser && $feedback->toUser->id !== $feedback->from_user_id) {
                 $this->notifications->sync(
-                    new NewFeedbackBlueprint($feedback),
+                    new NewFeedbackBlueprint($feedback, $toUserSlug),
                     [$feedback->toUser]
                 );
             }
         } else {
             // Feedback requires approval -> notify moderators
             $this->moderatorNotifications->syncModerators(
-                new FeedbackNeedsApprovalBlueprint($feedback),
+                new FeedbackNeedsApprovalBlueprint($feedback, $toUserSlug),
                 $feedback->from_user_id
             );
         }

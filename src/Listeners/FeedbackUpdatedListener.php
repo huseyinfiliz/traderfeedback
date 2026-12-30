@@ -9,13 +9,15 @@ use HuseyinFiliz\TraderFeedback\Notifications\FeedbackApprovedBlueprint;
 use HuseyinFiliz\TraderFeedback\Notifications\FeedbackNeedsApprovalBlueprint;
 use HuseyinFiliz\TraderFeedback\Services\ModeratorNotificationSyncer;
 use HuseyinFiliz\TraderFeedback\Services\StatsService;
+use HuseyinFiliz\TraderFeedback\Services\UserSlugResolver;
 
 class FeedbackUpdatedListener
 {
     public function __construct(
         protected NotificationSyncer $notifications,
         protected StatsService $stats,
-        protected ModeratorNotificationSyncer $moderatorNotifications
+        protected ModeratorNotificationSyncer $moderatorNotifications,
+        protected UserSlugResolver $slugs
     ) {
     }
 
@@ -27,6 +29,7 @@ class FeedbackUpdatedListener
         $this->stats->updateUserStats($feedback->to_user_id);
 
         $feedback->loadMissing(['fromUser', 'toUser']);
+        $toUserSlug = $this->slugs->forUser($feedback->toUser);
 
         if (!$feedback->is_approved) {
             // Blueprint matching includes data, which has changed along with the feedback.
@@ -44,14 +47,14 @@ class FeedbackUpdatedListener
                 Notification::forgetCachedCounts($userIds);
             }
 
-            $this->moderatorNotifications->syncModerators(new FeedbackNeedsApprovalBlueprint($feedback), $actor->id);
+            $this->moderatorNotifications->syncModerators(new FeedbackNeedsApprovalBlueprint($feedback, $toUserSlug), $actor->id);
 
             return;
         }
 
         if ($feedback->fromUser && $feedback->fromUser->id !== $actor->id) {
             $this->notifications->sync(
-                new FeedbackApprovedBlueprint($feedback),
+                new FeedbackApprovedBlueprint($feedback, $toUserSlug),
                 [$feedback->fromUser]
             );
         }

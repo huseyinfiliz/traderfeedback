@@ -10,7 +10,7 @@ use HuseyinFiliz\TraderFeedback\Models\FeedbackReport;
 
 class FeedbackReportedBlueprint implements BlueprintInterface, AlertableInterface
 {
-    public function __construct(public FeedbackReport $report)
+    public function __construct(public FeedbackReport $report, public ?string $toUserSlug = null)
     {
     }
 
@@ -30,13 +30,11 @@ class FeedbackReportedBlueprint implements BlueprintInterface, AlertableInterfac
         $toUser = $feedback?->toUser;
         $fromUser = $feedback?->fromUser;
 
-        $toUserSlug = $toUser ? \HuseyinFiliz\TraderFeedback\Api\Serializer\FeedbackSerializer::getUserSlug($toUser) : null;
-
         return [
             'reportId'     => $this->report->id,
             'feedbackId'   => $this->report->feedback_id,
             'toUserId'     => $toUser?->id,
-            'toUserSlug'   => $toUserSlug ?: ($toUser->username ?? (string) $toUser?->id),
+            'toUserSlug'   => $this->toUserSlug ?: ($toUser->username ?? (string) $toUser?->id),
             'toUserName'   => $toUser->display_name ?? $toUser?->username,
             'fromUserId'   => $fromUser?->id,
             'fromUserName' => $fromUser->display_name ?? $fromUser?->username,

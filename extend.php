@@ -6,28 +6,14 @@ use Flarum\Api\Context;
 use Flarum\Api\Endpoint;
 use Flarum\Api\Resource;
 use Flarum\Api\Schema;
+use Flarum\Api\Serializer as ApiSerializer;
 use Flarum\Discussion\Discussion;
 use Flarum\Extend;
+use Flarum\Post\Post;
+use Flarum\Search\Database\DatabaseSearchDriver;
 use Flarum\User\User;
 use HuseyinFiliz\TraderFeedback\Access\FeedbackPolicy;
-use HuseyinFiliz\TraderFeedback\Access\GlobalPolicy;
 use HuseyinFiliz\TraderFeedback\Access\ScopeForumVisibility;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\ApproveFeedbackController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\ApproveReportController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\CreateFeedbackController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\DeleteFeedbackController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\DismissReportController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\ListDiscussionParticipantsController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\ListFeedbacksController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\ListPendingFeedbacksController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\ListReportsController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\RejectFeedbackController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\RejectReportController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\ReportFeedbackController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\ShowFeedbackController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\ShowTraderStatsController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\StatsSummaryController;
-use HuseyinFiliz\TraderFeedback\Api\Controllers\UpdateFeedbackController;
 use HuseyinFiliz\TraderFeedback\Api\Resource\FeedbackReportResource;
 use HuseyinFiliz\TraderFeedback\Api\Resource\FeedbackResource;
 use HuseyinFiliz\TraderFeedback\Api\Resource\TraderStatsResource;
@@ -46,6 +32,13 @@ use HuseyinFiliz\TraderFeedback\Notifications\FeedbackNeedsApprovalBlueprint;
 use HuseyinFiliz\TraderFeedback\Notifications\FeedbackRejectedBlueprint;
 use HuseyinFiliz\TraderFeedback\Notifications\FeedbackReportedBlueprint;
 use HuseyinFiliz\TraderFeedback\Notifications\NewFeedbackBlueprint;
+use HuseyinFiliz\TraderFeedback\Search\FeedbackReportSearcher;
+use HuseyinFiliz\TraderFeedback\Search\FeedbackSearcher;
+use HuseyinFiliz\TraderFeedback\Search\Filter\FeedbackReportUserFilter;
+use HuseyinFiliz\TraderFeedback\Search\Filter\FeedbackStatusFilter;
+use HuseyinFiliz\TraderFeedback\Search\Filter\FeedbackTypeFilter;
+use HuseyinFiliz\TraderFeedback\Search\Filter\FeedbackUserFilter;
+use Illuminate\Support\Arr;
 
 return [
     // Register assets and routes for the forum frontend
@@ -62,24 +55,58 @@ return [
     // Register locales
     new Extend\Locales(__DIR__.'/resources/locale'),
 
-    // API routes
-    (new Extend\Routes('api'))
-        ->get('/trader/feedback', 'trader.feedback.index', ListFeedbacksController::class)
-        ->post('/trader/feedback', 'trader.feedback.create', CreateFeedbackController::class)
-        ->get('/trader/feedback/pending', 'trader.feedback.pending', ListPendingFeedbacksController::class)
-        ->get('/trader/feedback/{id}', 'trader.feedback.show', ShowFeedbackController::class)
-        ->patch('/trader/feedback/{id}', 'trader.feedback.update', UpdateFeedbackController::class)
-        ->delete('/trader/feedback/{id}', 'trader.feedback.delete', DeleteFeedbackController::class)
-        ->post('/trader/feedback/{id}/report', 'trader.feedback.report', ReportFeedbackController::class)
-        ->post('/trader/feedback/{id}/approve', 'trader.feedback.approve', ApproveFeedbackController::class)
-        ->post('/trader/feedback/{id}/reject', 'trader.feedback.reject', RejectFeedbackController::class)
-        ->get('/trader/reports', 'trader.reports.index', ListReportsController::class)
-        ->post('/trader/reports/{id}/approve', 'trader.reports.approve', ApproveReportController::class)
-        ->post('/trader/reports/{id}/reject', 'trader.reports.reject', RejectReportController::class)
-        ->post('/trader/reports/{id}/dismiss', 'trader.reports.dismiss', DismissReportController::class)
-        ->get('/trader/stats/summary', 'trader.stats.summary', StatsSummaryController::class)
-        ->get('/trader/stats/{id}', 'trader.stats.show', ShowTraderStatsController::class)
-        ->get('/trader/discussions/{id}/participants', 'trader.discussions.participants', ListDiscussionParticipantsController::class),
+    // Settings defaults and forum serialization (declared before Conditional extenders)
+    (new Extend\Settings())
+        ->default('huseyinfiliz.traderfeedback.requireApproval', false)
+        ->default('huseyinfiliz.traderfeedback.allowNegative', true)
+        ->default('huseyinfiliz.traderfeedback.requireDiscussion', false)
+        ->default('huseyinfiliz.traderfeedback.onePerDiscussion', false)
+        ->default('huseyinfiliz.traderfeedback.minLength', 10)
+        ->default('huseyinfiliz.traderfeedback.maxLength', 1000)
+        ->default('huseyinfiliz.traderfeedback.minDays', 0)
+        ->default('huseyinfiliz.traderfeedback.minPosts', 0)
+
+        // Post/Discussion feedback action defaults
+        ->default('huseyinfiliz.traderfeedback.showFeedbackInPostMenu', false)
+        ->default('huseyinfiliz.traderfeedback.showFeedbackBelowReply', false)
+        ->default('huseyinfiliz.traderfeedback.showFeedbackInPostFooter', false)
+        ->default('huseyinfiliz.traderfeedback.footerOnlyFirstPost', false)
+        ->default('huseyinfiliz.traderfeedback.feedbackActionTagFilter', '[]')
+        ->default('huseyinfiliz.traderfeedback.feedbackOnlyWhenLocked', false)
+
+        ->default('huseyinfiliz.traderfeedback.showBadgeInPosts', true)
+
+        // Badge display settings
+        ->default('huseyinfiliz.traderfeedback.badgeCustomPrefix', '')
+        ->default('huseyinfiliz.traderfeedback.badgeFormat', 'percentage')
+        ->default('huseyinfiliz.traderfeedback.badgeCustomFormat', '{total} ({score}%) - {positive}P / {neutral}N / {negative}N')
+        ->default('huseyinfiliz.traderfeedback.badgeTagFilter', '[]')
+        ->default('huseyinfiliz.traderfeedback.badgeOnlyFirstPost', false)
+
+        // Serialize to forum
+        ->serializeToForum('huseyinfiliz.traderfeedback.requireApproval', 'huseyinfiliz.traderfeedback.requireApproval', 'boolval')
+        ->serializeToForum('huseyinfiliz.traderfeedback.allowNegative', 'huseyinfiliz.traderfeedback.allowNegative', 'boolval')
+        ->serializeToForum('huseyinfiliz.traderfeedback.requireDiscussion', 'huseyinfiliz.traderfeedback.requireDiscussion', 'boolval')
+        ->serializeToForum('huseyinfiliz.traderfeedback.onePerDiscussion', 'huseyinfiliz.traderfeedback.onePerDiscussion', 'boolval')
+        ->serializeToForum('huseyinfiliz.traderfeedback.minLength', 'huseyinfiliz.traderfeedback.minLength', 'intval')
+        ->serializeToForum('huseyinfiliz.traderfeedback.maxLength', 'huseyinfiliz.traderfeedback.maxLength', 'intval')
+
+        // Post/Discussion feedback action serialization
+        ->serializeToForum('huseyinfiliz.traderfeedback.showFeedbackInPostMenu', 'huseyinfiliz.traderfeedback.showFeedbackInPostMenu', 'boolval')
+        ->serializeToForum('huseyinfiliz.traderfeedback.showFeedbackBelowReply', 'huseyinfiliz.traderfeedback.showFeedbackBelowReply', 'boolval')
+        ->serializeToForum('huseyinfiliz.traderfeedback.showFeedbackInPostFooter', 'huseyinfiliz.traderfeedback.showFeedbackInPostFooter', 'boolval')
+        ->serializeToForum('huseyinfiliz.traderfeedback.footerOnlyFirstPost', 'huseyinfiliz.traderfeedback.footerOnlyFirstPost', 'boolval')
+        ->serializeToForum('huseyinfiliz.traderfeedback.feedbackActionTagFilter', 'huseyinfiliz.traderfeedback.feedbackActionTagFilter')
+        ->serializeToForum('huseyinfiliz.traderfeedback.feedbackOnlyWhenLocked', 'huseyinfiliz.traderfeedback.feedbackOnlyWhenLocked', 'boolval')
+
+        ->serializeToForum('huseyinfiliz.traderfeedback.showBadgeInPosts', 'huseyinfiliz.traderfeedback.showBadgeInPosts', 'boolval')
+
+        // Badge display serialization
+        ->serializeToForum('huseyinfiliz.traderfeedback.badgeCustomPrefix', 'huseyinfiliz.traderfeedback.badgeCustomPrefix')
+        ->serializeToForum('huseyinfiliz.traderfeedback.badgeFormat', 'huseyinfiliz.traderfeedback.badgeFormat')
+        ->serializeToForum('huseyinfiliz.traderfeedback.badgeCustomFormat', 'huseyinfiliz.traderfeedback.badgeCustomFormat')
+        ->serializeToForum('huseyinfiliz.traderfeedback.badgeTagFilter', 'huseyinfiliz.traderfeedback.badgeTagFilter')
+        ->serializeToForum('huseyinfiliz.traderfeedback.badgeOnlyFirstPost', 'huseyinfiliz.traderfeedback.badgeOnlyFirstPost', 'boolval'),
 
     // Extend the User model with relationships
     (new Extend\Model(User::class))
@@ -101,10 +128,19 @@ return [
         ->belongsTo('approvedBy', User::class, 'approved_by_id')
         ->belongsTo('discussion', Discussion::class, 'discussion_id'),
 
-    // Register official API Resources
+    // Register official JSON:API Resources
     new Extend\ApiResource(FeedbackResource::class),
     new Extend\ApiResource(TraderStatsResource::class),
     new Extend\ApiResource(FeedbackReportResource::class),
+
+    // Register Database searchers and filters for JSON:API Resources
+    (new Extend\SearchDriver(DatabaseSearchDriver::class))
+        ->addSearcher(Feedback::class, FeedbackSearcher::class)
+        ->addFilter(FeedbackSearcher::class, FeedbackUserFilter::class)
+        ->addFilter(FeedbackSearcher::class, FeedbackTypeFilter::class)
+        ->addFilter(FeedbackSearcher::class, FeedbackStatusFilter::class)
+        ->addSearcher(FeedbackReport::class, FeedbackReportSearcher::class)
+        ->addFilter(FeedbackReportSearcher::class, FeedbackReportUserFilter::class),
 
     (new Extend\ModelVisibility(Feedback::class))
         ->scope(ScopeForumVisibility::class),
@@ -148,14 +184,64 @@ return [
         ->endpoint(Endpoint\Show::class, fn (Endpoint\Show $endpoint) => $endpoint->addDefaultInclude(['traderStats'])->eagerLoad(['traderStats']))
         ->endpoint(Endpoint\Index::class, fn (Endpoint\Index $endpoint) => $endpoint->addDefaultInclude(['traderStats'])->eagerLoad(['traderStats'])),
 
+    // Add discussion participants endpoint to core DiscussionResource
     (new Extend\ApiResource(Resource\DiscussionResource::class))
-        ->endpoint(Endpoint\Show::class, fn (Endpoint\Show $endpoint) => $endpoint
-            ->addDefaultInclude(['user.traderStats', 'firstPost.user.traderStats'])
-            ->eagerLoad(['user.traderStats', 'firstPost.user.traderStats'])),
+        ->endpoints(fn () => [
+            Endpoint\Endpoint::make('traderParticipants')
+                ->route('GET', '/{id}/trader-participants')
+                ->authenticated()
+                ->visible(fn (Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.give'))
+                ->action(function (Context $context): array {
+                    $actor = $context->getActor();
+                    /** @var Discussion $discussion */
+                    $discussion = $context->model;
+                    $search = Arr::get($context->request->getQueryParams(), 'filter.q');
 
-    (new Extend\ApiResource(Resource\PostResource::class))
-        ->endpoint(Endpoint\Index::class, fn (Endpoint\Index $endpoint) => $endpoint->addDefaultInclude(['user.traderStats'])->eagerLoad(['user.traderStats']))
-        ->endpoint(Endpoint\Show::class, fn (Endpoint\Show $endpoint) => $endpoint->addDefaultInclude(['user.traderStats'])->eagerLoad(['user.traderStats'])),
+                    $posts = Post::whereVisibleTo($actor)
+                        ->where('discussion_id', $discussion->id)
+                        ->where('type', 'comment')
+                        ->where('is_private', false)
+                        ->select('user_id');
+
+                    $query = User::whereVisibleTo($actor)
+                        ->whereIn('users.id', $posts)
+                        ->where('users.id', '!=', $actor->id)
+                        ->with('groups');
+
+                    if (is_string($search) && $search !== '') {
+                        $query->where('users.username', 'like', '%'.$search.'%');
+                    }
+
+                    $participants = $query->limit(100)->get();
+
+                    $serializer = new ApiSerializer($context);
+                    $userResource = $context->resource('users');
+
+                    foreach ($participants as $user) {
+                        $serializer->addPrimary($userResource, $user, []);
+                    }
+
+                    [$data] = $serializer->serialize();
+
+                    return ['data' => $data];
+                }),
+        ]),
+
+    // Eager-load traderStats on posts and discussions only when post badges are enabled
+    (new Extend\Conditional())
+        ->whenSetting('huseyinfiliz.traderfeedback.showBadgeInPosts', true, fn () => [
+            (new Extend\ApiResource(Resource\DiscussionResource::class))
+                ->endpoint(Endpoint\Show::class, fn (Endpoint\Show $endpoint) => $endpoint
+                    ->addDefaultInclude(['user.traderStats', 'firstPost.user.traderStats'])
+                    ->eagerLoad(['user.traderStats', 'firstPost.user.traderStats'])),
+            (new Extend\ApiResource(Resource\PostResource::class))
+                ->endpoint(Endpoint\Index::class, fn (Endpoint\Index $endpoint) => $endpoint
+                    ->addDefaultInclude(['user.traderStats'])
+                    ->eagerLoad(['user.traderStats']))
+                ->endpoint(Endpoint\Show::class, fn (Endpoint\Show $endpoint) => $endpoint
+                    ->addDefaultInclude(['user.traderStats'])
+                    ->eagerLoad(['user.traderStats'])),
+        ]),
 
     // Register notification preferences
     (new Extend\User())
@@ -165,9 +251,8 @@ return [
         ->registerPreference('notify_feedbackNeedsApproval_alert', 'boolval', true)
         ->registerPreference('notify_feedbackReported_alert', 'boolval', true),
 
-    // Permissions with defaults
+    // Model policies
     (new Extend\Policy())
-        ->globalPolicy(GlobalPolicy::class)
         ->modelPolicy(Feedback::class, FeedbackPolicy::class),
 
     // Notification type registration
@@ -231,57 +316,4 @@ return [
         ->listen('eloquent.deleting: '.User::class, UserDeletingListener::class)
         ->listen(FeedbackCreated::class, FeedbackCreatedListener::class)
         ->listen(FeedbackUpdated::class, FeedbackUpdatedListener::class),
-
-    // Settings defaults and forum serialization
-    (new Extend\Settings())
-        ->default('huseyinfiliz.traderfeedback.requireApproval', false)
-        ->default('huseyinfiliz.traderfeedback.allowNegative', true)
-        ->default('huseyinfiliz.traderfeedback.requireDiscussion', false)
-        ->default('huseyinfiliz.traderfeedback.onePerDiscussion', false)
-        ->default('huseyinfiliz.traderfeedback.minLength', 10)
-        ->default('huseyinfiliz.traderfeedback.maxLength', 1000)
-        ->default('huseyinfiliz.traderfeedback.minDays', 0)
-        ->default('huseyinfiliz.traderfeedback.minPosts', 0)
-
-        // Post/Discussion feedback action defaults
-        ->default('huseyinfiliz.traderfeedback.showFeedbackInPostMenu', false)
-        ->default('huseyinfiliz.traderfeedback.showFeedbackBelowReply', false)
-        ->default('huseyinfiliz.traderfeedback.showFeedbackInPostFooter', false)
-        ->default('huseyinfiliz.traderfeedback.footerOnlyFirstPost', false)
-        ->default('huseyinfiliz.traderfeedback.feedbackActionTagFilter', '[]')
-        ->default('huseyinfiliz.traderfeedback.feedbackOnlyWhenLocked', false)
-
-        ->default('huseyinfiliz.traderfeedback.showBadgeInPosts', true)
-
-        // Badge display settings
-        ->default('huseyinfiliz.traderfeedback.badgeCustomPrefix', '')
-        ->default('huseyinfiliz.traderfeedback.badgeFormat', 'percentage')
-        ->default('huseyinfiliz.traderfeedback.badgeCustomFormat', '{total} ({score}%) - {positive}P / {neutral}N / {negative}N')
-        ->default('huseyinfiliz.traderfeedback.badgeTagFilter', '[]')
-        ->default('huseyinfiliz.traderfeedback.badgeOnlyFirstPost', false)
-
-        // Serialize to forum
-        ->serializeToForum('huseyinfiliz.traderfeedback.requireApproval', 'huseyinfiliz.traderfeedback.requireApproval', 'boolval')
-        ->serializeToForum('huseyinfiliz.traderfeedback.allowNegative', 'huseyinfiliz.traderfeedback.allowNegative', 'boolval')
-        ->serializeToForum('huseyinfiliz.traderfeedback.requireDiscussion', 'huseyinfiliz.traderfeedback.requireDiscussion', 'boolval')
-        ->serializeToForum('huseyinfiliz.traderfeedback.onePerDiscussion', 'huseyinfiliz.traderfeedback.onePerDiscussion', 'boolval')
-        ->serializeToForum('huseyinfiliz.traderfeedback.minLength', 'huseyinfiliz.traderfeedback.minLength', 'intval')
-        ->serializeToForum('huseyinfiliz.traderfeedback.maxLength', 'huseyinfiliz.traderfeedback.maxLength', 'intval')
-
-        // Post/Discussion feedback action serialization
-        ->serializeToForum('huseyinfiliz.traderfeedback.showFeedbackInPostMenu', 'huseyinfiliz.traderfeedback.showFeedbackInPostMenu', 'boolval')
-        ->serializeToForum('huseyinfiliz.traderfeedback.showFeedbackBelowReply', 'huseyinfiliz.traderfeedback.showFeedbackBelowReply', 'boolval')
-        ->serializeToForum('huseyinfiliz.traderfeedback.showFeedbackInPostFooter', 'huseyinfiliz.traderfeedback.showFeedbackInPostFooter', 'boolval')
-        ->serializeToForum('huseyinfiliz.traderfeedback.footerOnlyFirstPost', 'huseyinfiliz.traderfeedback.footerOnlyFirstPost', 'boolval')
-        ->serializeToForum('huseyinfiliz.traderfeedback.feedbackActionTagFilter', 'huseyinfiliz.traderfeedback.feedbackActionTagFilter')
-        ->serializeToForum('huseyinfiliz.traderfeedback.feedbackOnlyWhenLocked', 'huseyinfiliz.traderfeedback.feedbackOnlyWhenLocked', 'boolval')
-
-        ->serializeToForum('huseyinfiliz.traderfeedback.showBadgeInPosts', 'huseyinfiliz.traderfeedback.showBadgeInPosts', 'boolval')
-
-        // Badge display serialization
-        ->serializeToForum('huseyinfiliz.traderfeedback.badgeCustomPrefix', 'huseyinfiliz.traderfeedback.badgeCustomPrefix')
-        ->serializeToForum('huseyinfiliz.traderfeedback.badgeFormat', 'huseyinfiliz.traderfeedback.badgeFormat')
-        ->serializeToForum('huseyinfiliz.traderfeedback.badgeCustomFormat', 'huseyinfiliz.traderfeedback.badgeCustomFormat')
-        ->serializeToForum('huseyinfiliz.traderfeedback.badgeTagFilter', 'huseyinfiliz.traderfeedback.badgeTagFilter')
-        ->serializeToForum('huseyinfiliz.traderfeedback.badgeOnlyFirstPost', 'huseyinfiliz.traderfeedback.badgeOnlyFirstPost', 'boolval'),
 ];

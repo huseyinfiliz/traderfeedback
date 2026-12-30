@@ -10,7 +10,7 @@ use HuseyinFiliz\TraderFeedback\Models\Feedback;
 
 class FeedbackNeedsApprovalBlueprint implements BlueprintInterface, AlertableInterface
 {
-    public function __construct(public Feedback $feedback)
+    public function __construct(public Feedback $feedback, public ?string $toUserSlug = null)
     {
     }
 
@@ -29,14 +29,12 @@ class FeedbackNeedsApprovalBlueprint implements BlueprintInterface, AlertableInt
         $toUser = $this->feedback->toUser;
         $fromUser = $this->getFromUser();
 
-        $toUserSlug = $toUser ? \HuseyinFiliz\TraderFeedback\Api\Serializer\FeedbackSerializer::getUserSlug($toUser) : null;
-
         return [
             'feedbackId'   => $this->feedback->id,
             'fromUserId'   => $this->feedback->from_user_id,
             'fromUserName' => $fromUser->display_name ?? $fromUser?->username,
             'toUserId'     => $this->feedback->to_user_id,
-            'toUserSlug'   => $toUserSlug ?: ($toUser->username ?? (string) $this->feedback->to_user_id),
+            'toUserSlug'   => $this->toUserSlug ?: ($toUser->username ?? (string) $this->feedback->to_user_id),
             'toUserName'   => $toUser->display_name ?? $toUser?->username,
             'feedbackType' => $this->feedback->type,
             'role'         => $this->feedback->role,
