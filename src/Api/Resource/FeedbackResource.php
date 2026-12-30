@@ -85,7 +85,7 @@ class FeedbackResource extends AbstractDatabaseResource
                 ->can('huseyinfiliz-traderfeedback.give')
                 ->before(fn (Context $context) => $this->guard->assertEligible($context->getActor()))
                 ->defaultInclude(['fromUser', 'toUser', 'discussion'])
-                ->eagerLoad(['fromUser.groups', 'toUser.groups', 'discussion.state']),
+                ->eagerLoad(['toUser.groups', 'discussion.state']),
             Endpoint\Update::make()
                 ->authenticated()
                 ->can('edit')
@@ -97,13 +97,13 @@ class FeedbackResource extends AbstractDatabaseResource
             Endpoint\Endpoint::make('approve')
                 ->route('POST', '/{id}/approve')
                 ->authenticated()
-                ->visible(fn (Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.moderate'))
+                ->visible(fn (Feedback $feedback, Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.moderate'))
                 ->defaultInclude(['fromUser', 'toUser', 'discussion'])
                 ->action(fn (Context $context): Feedback => $this->approve($context)),
             Endpoint\Endpoint::make('reject')
                 ->route('POST', '/{id}/reject')
                 ->authenticated()
-                ->visible(fn (Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.moderate'))
+                ->visible(fn (Feedback $feedback, Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.moderate'))
                 ->action(function (Context $context): null {
                     $this->reject($context);
 
@@ -222,6 +222,7 @@ class FeedbackResource extends AbstractDatabaseResource
             $model->from_user_id = $actor->id;
             $model->is_approved = !(bool) $this->settings->get('huseyinfiliz.traderfeedback.requireApproval', false);
             $model->save();
+            $model->setRelation('fromUser', $actor);
 
             return $model;
         }, 3);
@@ -245,22 +246,23 @@ class FeedbackResource extends AbstractDatabaseResource
             $this->guard->assertType((string) $dirty['type']);
         }
 
-        return $this->db->transaction(function () use ($model, $actor, $dirty): Feedback {
+        $this->db->transaction(function () use ($model, $actor, $dirty): void {
             $locked = Feedback::whereKey($model->id)->lockForUpdate()->firstOrFail();
-            $locked->fill($dirty);
+            $model->setRawAttributes($locked->getAttributes(), true);
+            $model->fill($dirty);
 
-            if ($locked->isDirty(['type', 'comment', 'role'])) {
+            if ($model->isDirty(['type', 'comment', 'role'])) {
                 if (!$actor->hasPermission('huseyinfiliz-traderfeedback.moderate')
                     && (bool) $this->settings->get('huseyinfiliz.traderfeedback.requireApproval', false)) {
-                    $locked->is_approved = false;
-                    $locked->approved_by_id = null;
+                    $model->is_approved = false;
+                    $model->approved_by_id = null;
                 }
 
-                $locked->save();
+                $model->save();
             }
-
-            return $locked;
         }, 3);
+
+        return $model;
     }
 
     public function updated(object $model, OriginalContext $context): ?object

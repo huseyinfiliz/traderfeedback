@@ -46,7 +46,7 @@ class TraderStatsResource extends AbstractDatabaseResource
     public function find(string $id, OriginalContext $context): ?object
     {
         /** @var Context $context */
-        if ($context->endpoint?->name === 'forUser') {
+        if ($context->endpoint instanceof Endpoint\Endpoint && $context->endpoint->name === 'forUser') {
             $context->getActor()->assertCan('viewForum');
 
             if (!ctype_digit($id)) {
@@ -70,7 +70,7 @@ class TraderStatsResource extends AbstractDatabaseResource
                 ->response(fn (Context $context, array $data): JsonResponse => new JsonResponse($data)),
             Endpoint\Endpoint::make('forUser')
                 ->route('GET', '/user/{id}')
-                ->visible(fn (Context $context): bool => $context->getActor()->can('viewForum'))
+                ->visible(fn (TraderStats $stats, Context $context): bool => $context->getActor()->can('viewForum'))
                 ->action(fn (Context $context): TraderStats => $context->model),
             Endpoint\Index::make()
                 ->paginate(),

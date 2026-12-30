@@ -71,7 +71,7 @@ class FeedbackReportResource extends AbstractDatabaseResource
                 ->eagerLoad(['reporter.groups', 'feedback.fromUser.groups', 'feedback.toUser.groups']),
             Endpoint\Show::make()
                 ->authenticated()
-                ->visible(fn (Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.moderate'))
+                ->visible(fn (FeedbackReport $report, Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.moderate'))
                 ->defaultInclude(['reporter', 'feedback', 'feedback.fromUser', 'feedback.toUser']),
             Endpoint\Create::make()
                 ->authenticated()
@@ -79,13 +79,13 @@ class FeedbackReportResource extends AbstractDatabaseResource
             Endpoint\Endpoint::make('dismiss')
                 ->route('POST', '/{id}/dismiss')
                 ->authenticated()
-                ->visible(fn (Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.moderate'))
+                ->visible(fn (FeedbackReport $report, Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.moderate'))
                 ->defaultInclude(['reporter', 'feedback', 'feedback.fromUser', 'feedback.toUser'])
                 ->action(fn (Context $context): FeedbackReport => $this->dismiss($context)),
             Endpoint\Endpoint::make('reject')
                 ->route('POST', '/{id}/reject')
                 ->authenticated()
-                ->visible(fn (Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.moderate'))
+                ->visible(fn (FeedbackReport $report, Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.moderate'))
                 ->action(function (Context $context): null {
                     $this->reject($context);
 

@@ -14,6 +14,7 @@ use Flarum\Search\Database\DatabaseSearchDriver;
 use Flarum\User\User;
 use HuseyinFiliz\TraderFeedback\Access\FeedbackPolicy;
 use HuseyinFiliz\TraderFeedback\Access\ScopeForumVisibility;
+use HuseyinFiliz\TraderFeedback\Api\AddPostBadgeStatsInclude;
 use HuseyinFiliz\TraderFeedback\Api\Resource\FeedbackReportResource;
 use HuseyinFiliz\TraderFeedback\Api\Resource\FeedbackResource;
 use HuseyinFiliz\TraderFeedback\Api\Resource\TraderStatsResource;
@@ -190,7 +191,7 @@ return [
             Endpoint\Endpoint::make('traderParticipants')
                 ->route('GET', '/{id}/trader-participants')
                 ->authenticated()
-                ->visible(fn (Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.give'))
+                ->visible(fn (Discussion $discussion, Context $context): bool => $context->getActor()->can('huseyinfiliz-traderfeedback.give'))
                 ->action(function (Context $context): array {
                     $actor = $context->getActor();
                     /** @var Discussion $discussion */
@@ -225,23 +226,12 @@ return [
 
                     return ['data' => $data];
                 }),
-        ]),
+        ])
+        ->endpoint(Endpoint\Show::class, AddPostBadgeStatsInclude::class),
 
-    // Eager-load traderStats on posts and discussions only when post badges are enabled
-    (new Extend\Conditional())
-        ->whenSetting('huseyinfiliz.traderfeedback.showBadgeInPosts', true, fn () => [
-            (new Extend\ApiResource(Resource\DiscussionResource::class))
-                ->endpoint(Endpoint\Show::class, fn (Endpoint\Show $endpoint) => $endpoint
-                    ->addDefaultInclude(['user.traderStats', 'firstPost.user.traderStats'])
-                    ->eagerLoad(['user.traderStats', 'firstPost.user.traderStats'])),
-            (new Extend\ApiResource(Resource\PostResource::class))
-                ->endpoint(Endpoint\Index::class, fn (Endpoint\Index $endpoint) => $endpoint
-                    ->addDefaultInclude(['user.traderStats'])
-                    ->eagerLoad(['user.traderStats']))
-                ->endpoint(Endpoint\Show::class, fn (Endpoint\Show $endpoint) => $endpoint
-                    ->addDefaultInclude(['user.traderStats'])
-                    ->eagerLoad(['user.traderStats'])),
-        ]),
+    // Eager-load traderStats on posts only when post badges are enabled
+    (new Extend\ApiResource(Resource\PostResource::class))
+        ->endpoint([Endpoint\Index::class, Endpoint\Show::class], AddPostBadgeStatsInclude::class),
 
     // Register notification preferences
     (new Extend\User())
