@@ -55,7 +55,7 @@ export default class SelectUserModal extends Modal<SelectUserModalAttrs> {
     try {
       const response = await app.request<{ data: SavedModelData[] }>({
         method: 'GET',
-        url: app.forum.attribute('apiUrl') + `/trader/discussions/${this.discussion.id()}/participants`,
+        url: app.forum.attribute('apiUrl') + `/discussions/${this.discussion.id()}/trader-participants`,
       });
 
       const users: User[] = [];

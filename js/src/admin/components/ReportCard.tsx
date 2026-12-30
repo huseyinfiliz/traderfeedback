@@ -5,61 +5,31 @@ import Avatar from 'flarum/common/components/Avatar';
 import Icon from 'flarum/common/components/Icon';
 import humanTime from 'flarum/common/helpers/humanTime';
 import type { ComponentAttrs } from 'flarum/common/Component';
-import type User from 'flarum/common/models/User';
+import type FeedbackReport from '../../common/models/FeedbackReport';
 
 interface ReportCardAttrs extends ComponentAttrs {
-  report: any;
-  included: any[];
-  onDismiss: (report: any) => void;
-  onDelete: (report: any) => void;
+  report: FeedbackReport;
+  onDismiss: (report: FeedbackReport) => void;
+  onDelete: (report: FeedbackReport) => void;
 }
 
 export default class ReportCard extends Component<ReportCardAttrs> {
   view() {
-    const { report, included, onDismiss, onDelete } = this.attrs;
+    const { report, onDismiss, onDelete } = this.attrs;
 
-    const reporterId = report.relationships?.reporter?.data?.id || report.relationships?.user?.data?.id;
+    const reporter = report.reporter() || undefined;
+    const feedback = report.feedback() || undefined;
+    const fromUser = feedback?.fromUser() || undefined;
+    const toUser = feedback?.toUser() || undefined;
+    const fromUserId = fromUser?.id() ?? feedback?.fromUserId();
+    const toUserId = toUser?.id() ?? feedback?.toUserId();
+    const date = report.createdAt() || report.updatedAt();
+    const reason = report.reason();
+    const fbType = feedback?.type() || 'positive';
+    const fbComment = feedback?.comment();
 
-    let reporter = reporterId ? app.store.getById<User>('users', reporterId) : undefined;
-    if (!reporter && reporterId) {
-      const reporterData = included?.find((item: any) => item.type === 'users' && item.id === reporterId);
-      if (reporterData) {
-        reporter = app.store.pushPayload<User>({ data: reporterData });
-      }
-    }
-
-    const feedbackId = report.relationships?.feedback?.data?.id;
-    const feedback = included?.find((item: any) => item.type === 'trader-feedbacks' && item.id === feedbackId);
-
-    const fromUserId = feedback?.relationships?.fromUser?.data?.id || feedback?.relationships?.from?.data?.id;
-    const toUserId = feedback?.relationships?.toUser?.data?.id || feedback?.relationships?.to?.data?.id;
-
-    let fromUser = fromUserId ? app.store.getById<User>('users', fromUserId) : undefined;
-    let toUser = toUserId ? app.store.getById<User>('users', toUserId) : undefined;
-
-    if (!fromUser && fromUserId) {
-      const fromData = included?.find((item: any) => item.type === 'users' && item.id === fromUserId);
-      if (fromData) {
-        fromUser = app.store.pushPayload<User>({ data: fromData });
-      }
-    }
-
-    if (!toUser && toUserId) {
-      const toData = included?.find((item: any) => item.type === 'users' && item.id === toUserId);
-      if (toData) {
-        toUser = app.store.pushPayload<User>({ data: toData });
-      }
-    }
-
-    const badgeClass =
-      feedback?.attributes.type === 'positive'
-        ? 'Badge--success'
-        : feedback?.attributes.type === 'negative'
-          ? 'Badge--danger'
-          : 'Badge--warning';
-
-    const typeIcon =
-      feedback?.attributes.type === 'positive' ? 'thumbs-up' : feedback?.attributes.type === 'negative' ? 'thumbs-down' : 'minus';
+    const badgeClass = fbType === 'positive' ? 'Badge--success' : fbType === 'negative' ? 'Badge--danger' : 'Badge--warning';
+    const typeIcon = fbType === 'positive' ? 'thumbs-up' : fbType === 'negative' ? 'thumbs-down' : 'minus';
 
     return (
       <div className="ReportCard">
@@ -67,26 +37,22 @@ export default class ReportCard extends Component<ReportCardAttrs> {
           <div className="ReportCard-reporter">
             {reporter && <Avatar user={reporter} />}
             <strong>
-              {reporter
-                ? reporter.displayName()
-                : reporterId
-                  ? app.translator.trans('huseyinfiliz-traderfeedback.admin.reports.user_id_format', { id: reporterId })
-                  : app.translator.trans('huseyinfiliz-traderfeedback.admin.reports.unknown_user')}
+              {reporter ? reporter.displayName() : app.translator.trans('huseyinfiliz-traderfeedback.admin.reports.unknown_user')}
             </strong>
           </div>
 
-          {(report.attributes.createdAt || report.attributes.updatedAt) && (
+          {date && (
             <span className="ReportCard-dateBadge">
               <Icon name="far fa-clock" />
-              <span>{humanTime(new Date(report.attributes.createdAt || report.attributes.updatedAt))}</span>
+              <span>{humanTime(date)}</span>
             </span>
           )}
         </div>
 
-        {report.attributes.reason && (
+        {reason && (
           <div className="ReportCard-reason">
             <strong>{app.translator.trans('huseyinfiliz-traderfeedback.admin.reports.reason_label')}</strong>
-            <p>{report.attributes.reason}</p>
+            <p>{reason}</p>
           </div>
         )}
 
@@ -117,9 +83,9 @@ export default class ReportCard extends Component<ReportCardAttrs> {
               </span>
             </div>
 
-            {feedback.attributes.comment && (
+            {fbComment && (
               <div className="ReportCard-feedbackComment">
-                <p>{feedback.attributes.comment}</p>
+                <p>{fbComment}</p>
               </div>
             )}
           </div>

@@ -1,12 +1,12 @@
-// Trader Feedback Admin Panel - Flarum Compatible Design
-// Flarum Badge'lerini bozmayan, uyumlu tasarım
+// Trader Feedback Admin Panel - Flarum 2.1 Compatible Design
+// Native ExtensionPage tabs and bordered SettingsSection cards matching Rewind and Pick'em
 
 // ==========================================
 // DESIGN TOKENS
 // ==========================================
 @stats-card-spacing: 16px;
-@card-radius: 12px;
-@card-radius-sm: 8px;
+@card-radius: 8px;
+@card-radius-sm: 6px;
 @transition-speed: 180ms;
 @transition-smooth: cubic-bezier(0.4, 0, 0.2, 1);
 
@@ -27,15 +27,183 @@
 @neutral-gray: #6b7280;
 
 // ==========================================
-// MAIN CONTAINER
+// NATIVE FLARUM 2.1 EXTENSION PAGE TABS
 // ==========================================
-.TraderFeedbackPage {
-  padding: 20px;
-  max-width: 1400px;
-  margin: 0 auto;
-  
-  @media (max-width: 768px) {
-    padding: 16px 12px;
+.huseyinfiliz-traderfeedback-Page {
+  .ExtensionPage-tabs {
+    padding-top: 20px;
+
+    .Tabs-nav {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      margin-bottom: 16px;
+      border-radius: @card-radius;
+      background: var(--control-bg);
+      overflow-x: visible;
+
+      > .Button.Tabs-tab {
+        border: 0;
+        border-bottom: 0;
+        border-radius: @card-radius-sm;
+        padding: 8px 16px;
+        background: transparent;
+        color: var(--muted-color);
+        font-size: 14px;
+        font-weight: 600;
+        box-shadow: none;
+        transition: background 150ms ease, color 150ms ease;
+
+        &:hover {
+          color: var(--text-color);
+          background: var(--body-bg);
+        }
+
+        &[active] {
+          color: var(--primary-color);
+          --button-color: var(--primary-color);
+          --link-color: var(--primary-color);
+          background: var(--body-bg);
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+          font-weight: 700;
+        }
+
+        &[data-tab='reports'] .Tabs-badge {
+          background: @danger-color;
+          color: #fff;
+        }
+
+        &[data-tab='approvals'] .Tabs-badge {
+          background: var(--primary-color);
+          color: #fff;
+        }
+      }
+    }
+
+    .Tabs-divider {
+      display: none;
+    }
+
+    .Tabs-content {
+      padding-top: 0;
+    }
+
+    .ExtensionPage-permissions {
+      padding: 24px;
+      border: 1px solid var(--control-bg);
+      border-radius: @card-radius;
+      background: var(--body-bg);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+  }
+
+  .ExtensionPage-settings {
+    padding: 0 0 16px;
+
+    .AdminPage-settingsForm--sectioned > .Form-body {
+      --gap: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
+
+      > .SettingsSection,
+      > .SettingsSection:first-child {
+        width: 100%;
+        max-width: none;
+        --settings-section-body-max-width: none;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 24px;
+        border: 1px solid var(--control-bg);
+        border-radius: @card-radius;
+        background: var(--body-bg);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      }
+
+      > .Form-controls {
+        position: static;
+        border-top: 0;
+        padding: 4px 0 0;
+        margin-top: 0;
+        background: transparent;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-self: flex-start;
+      }
+    }
+
+    .SettingsSection {
+      &-header {
+        max-width: none;
+      }
+
+      &-title {
+        font-size: 16px;
+        font-weight: 700;
+      }
+
+      &-icon {
+        color: var(--primary-color);
+      }
+
+      &-body {
+        max-width: none;
+
+        .Select {
+          max-width: 100%;
+        }
+
+        > .Form-group > .helpText {
+          margin-top: 6px;
+          margin-bottom: 10px;
+        }
+      }
+    }
+  }
+
+  .TraderFeedbackPage-panel {
+    background: var(--body-bg);
+    border: 1px solid var(--control-bg);
+    border-radius: @card-radius;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    padding: 24px;
+    min-height: 320px;
+
+    @media (max-width: 768px) {
+      padding: 16px;
+    }
+  }
+
+  @media @phone {
+    .ExtensionPage-tabs {
+      .Tabs-nav {
+        display: flex;
+        width: 100%;
+
+        > .Button.Tabs-tab {
+          flex: 1 1 auto;
+          justify-content: center;
+          padding: 8px 10px;
+          font-size: 13px;
+        }
+      }
+
+      .ExtensionPage-permissions {
+        padding: 16px;
+      }
+    }
+
+    .ExtensionPage-settings {
+      .AdminPage-settingsForm--sectioned > .Form-body {
+        > .SettingsSection,
+        > .SettingsSection:first-child {
+          padding: 16px;
+        }
+      }
+    }
   }
 }
 
@@ -74,11 +242,12 @@
   &::before {
     content: '';
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 0;
     bottom: 0;
     width: 3px;
-    border-radius: @card-radius 0 0 @card-radius;
+    border-start-start-radius: @card-radius;
+    border-end-start-radius: @card-radius;
     transition: width @transition-speed ease;
   }
   
@@ -398,8 +567,8 @@
       color: var(--muted-color);
       margin-top: 6px;
       line-height: 1.5;
-      padding-left: 10px;
-      border-left: 2px solid var(--control-bg);
+      padding-inline-start: 10px;
+      border-inline-start: 2px solid var(--control-bg);
     }
     
     input[type="text"],
@@ -469,11 +638,12 @@
   &::before {
     content: '';
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 0;
     bottom: 0;
     width: 3px;
-    border-radius: @card-radius 0 0 @card-radius;
+    border-start-start-radius: @card-radius;
+    border-end-start-radius: @card-radius;
   }
   
   &:hover {
@@ -570,7 +740,7 @@
     padding: 12px;
     border-radius: 8px;
     margin-bottom: 12px;
-    border-left: 2px solid var(--primary-color);
+    border-inline-start: 2px solid var(--primary-color);
     font-size: 13px;
     line-height: 1.5;
     
@@ -676,7 +846,7 @@
 .ReportCard {
   background: var(--body-bg);
   border: 1px solid @danger-color;
-  border-left: 3px solid @danger-color;
+  border-inline-start: 3px solid @danger-color;
   border-radius: @card-radius;
   padding: 16px;
   transition: all @transition-speed @transition-smooth;
@@ -727,7 +897,7 @@
     padding: 12px;
     border-radius: 8px;
     margin-bottom: 12px;
-    border-left: 2px solid @danger-color;
+    border-inline-start: 2px solid @danger-color;
     
     strong {
       display: block;
@@ -801,7 +971,7 @@
       background: var(--body-bg);
       padding: 10px 12px;
       border-radius: 6px;
-      border-left: 2px solid var(--primary-color);
+      border-inline-start: 2px solid var(--primary-color);
       font-size: 13px;
       line-height: 1.5;
       
@@ -956,10 +1126,10 @@ button {
     padding: 10px 12px;
     background: fade(@error-color, 10%);
     border-radius: 4px;
-    border-left: 3px solid var(--error-color);
+    border-inline-start: 3px solid var(--error-color);
     
     i {
-      margin-right: 6px;
+      margin-inline-end: 6px;
     }
   }
   
@@ -1028,214 +1198,7 @@ button {
   &-prefix {
     font-weight: 600;
     color: var(--text-color);
-    margin-right: 2px;
-  }
-  
-  &-score {
-    font-weight: 700;
-    color: var(--primary-color);
-  }
-}
-
-// Badge Examples Section
-.SettingsSection--preview {
-  .BadgeExamples {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 12px;
-  }
-  
-  .BadgeExample {
-    padding: 12px;
-    background: var(--control-bg);
-    border: 2px solid var(--control-bg);
-    border-radius: 8px;
-    transition: all 0.2s;
-    
-    &--active {
-      border-color: var(--primary-color);
-      background: fade(@primary-color, 5%);
-    }
-    
-    &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    }
-    
-    &-label {
-      font-size: 11px;
-      color: var(--muted-color);
-      margin-bottom: 8px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-    }
-    
-    &-badge {
-      display: flex;
-      justify-content: center;
-    }
-  }
-}
-
-// Responsive
-@media (max-width: 768px) {
-  .TraderFeedback-customFormat {
-    .TraderFeedback-variableToolbar {
-      gap: 6px;
-      
-      .Button {
-        padding: 5px 10px;
-        font-size: 11px;
-        
-        span {
-          display: none;
-        }
-        
-        i {
-          margin: 0;
-        }
-      }
-    }
-  }
-  
-  .BadgeExamples {
-    grid-template-columns: 1fr !important;
-  }
-}
-
-// ==========================================
-// BADGE DISPLAY SECTION STYLES
-// ==========================================
-
-.SettingsSection--badge {
-  background: var(--control-bg-fade-15);
-  border: 2px solid var(--control-bg);
-}
-
-// Custom Format Editor
-.TraderFeedback-customFormat {
-  .TraderFeedback-variableToolbar {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 10px;
-    flex-wrap: wrap;
-    
-    .Button {
-      padding: 6px 12px;
-      border: 1px solid var(--control-bg);
-      border-radius: 4px;
-      background: var(--control-bg);
-      color: var(--text-color);
-      cursor: pointer;
-      font-size: 12px;
-      transition: all 0.2s;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      
-      &:hover {
-        background: var(--control-bg-darken-5);
-        border-color: var(--primary-color);
-        color: var(--primary-color);
-      }
-      
-      i {
-        font-size: 13px;
-      }
-    }
-  }
-  
-  textarea.FormControl {
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Courier New', monospace;
-    font-size: 13px;
-    min-height: 80px;
-    
-    &.error {
-      border-color: var(--error-color);
-    }
-  }
-  
-  .TraderFeedback-formatError {
-    color: var(--error-color);
-    font-size: 12px;
-    margin-top: 8px;
-    padding: 10px 12px;
-    background: fade(@error-color, 10%);
-    border-radius: 4px;
-    border-left: 3px solid var(--error-color);
-    
-    i {
-      margin-right: 6px;
-    }
-  }
-  
-  .TraderFeedback-preview {
-    margin-top: 15px;
-    padding: 15px;
-    background: var(--body-bg);
-    border: 1px solid var(--control-bg);
-    border-radius: 8px;
-    
-    &-label {
-      font-weight: 600;
-      margin-bottom: 12px;
-      color: var(--muted-color);
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      
-      i {
-        color: var(--primary-color);
-      }
-    }
-    
-    &-badge {
-      display: flex;
-      align-items: center;
-      margin-bottom: 10px;
-      padding: 10px;
-      background: var(--control-bg-fade-30);
-      border-radius: 6px;
-      
-      .TraderBadge {
-        font-size: 14px;
-      }
-    }
-    
-    &-stats {
-      font-size: 11px;
-      color: var(--muted-more-color);
-      font-style: italic;
-    }
-  }
-}
-
-// Badge Preview in Settings
-.TraderBadge {
-  &--inline {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    background: fade(@primary-color, 12%);
-    border-radius: 12px;
-    font-size: 12px;
-    vertical-align: middle;
-    
-    .icon, i, .fa-shopping-cart, .fa-cart-shopping {
-      color: var(--primary-color);
-      font-size: 13px;
-    }
-  }
-  
-  &-prefix {
-    font-weight: 600;
-    color: var(--text-color);
-    margin-right: 2px;
+    margin-inline-end: 2px;
   }
   
   &-score {

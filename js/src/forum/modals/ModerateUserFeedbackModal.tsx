@@ -10,6 +10,8 @@ import username from 'flarum/common/helpers/username';
 import app from 'flarum/forum/app';
 import type { IInternalModalAttrs } from 'flarum/common/components/Modal';
 import type User from 'flarum/common/models/User';
+import type Feedback from '../../common/models/Feedback';
+import type FeedbackReport from '../../common/models/FeedbackReport';
 
 interface ModerateUserFeedbackModalAttrs extends IInternalModalAttrs {
   user: User | null;
@@ -17,22 +19,20 @@ interface ModerateUserFeedbackModalAttrs extends IInternalModalAttrs {
 }
 
 export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbackModalAttrs> {
-  user: any;
+  user: User | null = null;
   activeTab: string = 'pending';
   loadingPending: boolean = true;
   loadingReports: boolean = true;
   actionLoading: boolean = false;
-  pendingFeedbacks: any[] = [];
-  pendingIncluded: any[] = [];
-  reports: any[] = [];
-  reportsIncluded: any[] = [];
+  pendingFeedbacks: Feedback[] = [];
+  reports: FeedbackReport[] = [];
 
   oninit(vnode: any) {
     super.oninit(vnode);
 
     this.user = this.attrs.user;
-    const pendingCount = (this.user && this.user.attribute('pendingFeedbackCount')) || 0;
-    const reportCount = (this.user && this.user.attribute('pendingReportCount')) || 0;
+    const pendingCount = (this.user && this.user.attribute<number>('pendingFeedbackCount')) || 0;
+    const reportCount = (this.user && this.user.attribute<number>('pendingReportCount')) || 0;
 
     this.activeTab = pendingCount === 0 && reportCount > 0 ? 'reports' : 'pending';
 
@@ -55,19 +55,16 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
 
     this.loadingPending = true;
 
-    app
-      .request({
-        method: 'GET',
-        url: app.forum.attribute('apiUrl') + '/trader/feedback/pending',
-        params: {
-          filter: {
-            user: this.user.id(),
-          },
+    app.store
+      .find<Feedback[]>('trader-feedbacks', {
+        filter: {
+          status: 'pending',
+          user: this.user.id(),
         },
+        sort: '-createdAt',
       })
-      .then((response: any) => {
-        this.pendingFeedbacks = response.data || [];
-        this.pendingIncluded = response.included || [];
+      .then((results) => {
+        this.pendingFeedbacks = Array.isArray(results) ? results : [];
         this.loadingPending = false;
         m.redraw();
       })
@@ -83,19 +80,15 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
 
     this.loadingReports = true;
 
-    app
-      .request({
-        method: 'GET',
-        url: app.forum.attribute('apiUrl') + '/trader/reports',
-        params: {
-          filter: {
-            user: this.user.id(),
-          },
+    app.store
+      .find<FeedbackReport[]>('feedback-reports', {
+        filter: {
+          user: this.user.id(),
         },
+        sort: '-createdAt',
       })
-      .then((response: any) => {
-        this.reports = response.data || [];
-        this.reportsIncluded = response.included || [];
+      .then((results) => {
+        this.reports = Array.isArray(results) ? results : [];
         this.loadingReports = false;
         m.redraw();
       })
@@ -106,20 +99,7 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
       });
   }
 
-  getUser(userId: string | number, included: any[]) {
-    if (!userId) return null;
-    const idStr = String(userId);
-    let user = app.store.getById('users', idStr);
-    if (!user && included && Array.isArray(included)) {
-      const data = included.find((item: any) => item.type === 'users' && String(item.id) === idStr);
-      if (data) {
-        user = app.store.pushPayload({ data });
-      }
-    }
-    return user;
-  }
-
-  renderUser(user: any, userId: any) {
+  renderUser(user: User | null | undefined, userId: string | number | undefined) {
     if (user) {
       return (
         <Link href={app.route.user(user)} className="ModerateUserFeedbackModal-userLink" target="_blank">
@@ -137,8 +117,13 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
     );
   }
 
-  async approveFeedback(feedback: any) {
-    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_approve')) }))) {
+  async approveFeedback(feedback: Feedback) {
+    if (
+      !(await app.confirm({
+        message: app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_approve'),
+        confirmText: app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.approve_button'),
+      }))
+    ) {
       return;
     }
 
@@ -148,11 +133,11 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
     app
       .request({
         method: 'POST',
-        url: app.forum.attribute('apiUrl') + '/trader/feedback/' + feedback.id + '/approve',
+        url: `${app.forum.attribute('apiUrl')}/trader-feedbacks/${feedback.id()}/approve`,
       })
       .then(() => {
         this.actionLoading = false;
-        this.pendingFeedbacks = this.pendingFeedbacks.filter((f) => f.id !== feedback.id);
+        this.pendingFeedbacks = this.pendingFeedbacks.filter((f) => f.id() !== feedback.id());
         app.alerts.show({ type: 'success' }, app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.approved_success'));
         this.attrs.onAction?.();
         m.redraw();
@@ -164,8 +149,14 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
       });
   }
 
-  async rejectFeedback(feedback: any) {
-    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_reject')) }))) {
+  async rejectFeedback(feedback: Feedback) {
+    if (
+      !(await app.confirm({
+        message: app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_reject'),
+        confirmText: app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.reject_button'),
+        danger: true,
+      }))
+    ) {
       return;
     }
 
@@ -175,11 +166,11 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
     app
       .request({
         method: 'POST',
-        url: app.forum.attribute('apiUrl') + '/trader/feedback/' + feedback.id + '/reject',
+        url: `${app.forum.attribute('apiUrl')}/trader-feedbacks/${feedback.id()}/reject`,
       })
       .then(() => {
         this.actionLoading = false;
-        this.pendingFeedbacks = this.pendingFeedbacks.filter((f) => f.id !== feedback.id);
+        this.pendingFeedbacks = this.pendingFeedbacks.filter((f) => f.id() !== feedback.id());
         app.alerts.show({ type: 'success' }, app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.rejected_success'));
         this.attrs.onAction?.();
         m.redraw();
@@ -191,8 +182,13 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
       });
   }
 
-  async dismissReport(report: any) {
-    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_dismiss')) }))) {
+  async dismissReport(report: FeedbackReport) {
+    if (
+      !(await app.confirm({
+        message: app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_dismiss'),
+        confirmText: app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.dismiss_button'),
+      }))
+    ) {
       return;
     }
 
@@ -202,11 +198,11 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
     app
       .request({
         method: 'POST',
-        url: app.forum.attribute('apiUrl') + '/trader/reports/' + report.id + '/dismiss',
+        url: `${app.forum.attribute('apiUrl')}/feedback-reports/${report.id()}/dismiss`,
       })
       .then(() => {
         this.actionLoading = false;
-        this.reports = this.reports.filter((r) => r.id !== report.id);
+        this.reports = this.reports.filter((r) => r.id() !== report.id());
         app.alerts.show({ type: 'success' }, app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.dismissed_success'));
         this.attrs.onAction?.();
         m.redraw();
@@ -218,8 +214,14 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
       });
   }
 
-  async deleteReportFeedback(report: any) {
-    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_delete')) }))) {
+  async deleteReportFeedback(report: FeedbackReport) {
+    if (
+      !(await app.confirm({
+        message: app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_delete'),
+        confirmText: app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.delete_button'),
+        danger: true,
+      }))
+    ) {
       return;
     }
 
@@ -229,11 +231,11 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
     app
       .request({
         method: 'POST',
-        url: app.forum.attribute('apiUrl') + '/trader/reports/' + report.id + '/reject',
+        url: `${app.forum.attribute('apiUrl')}/feedback-reports/${report.id()}/reject`,
       })
       .then(() => {
         this.actionLoading = false;
-        this.reports = this.reports.filter((r) => r.id !== report.id);
+        this.reports = this.reports.filter((r) => r.id() !== report.id());
         app.alerts.show({ type: 'success' }, app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.deleted_success'));
         this.attrs.onAction?.();
         m.redraw();
@@ -303,23 +305,20 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
     return (
       <div className="ModerateUserFeedbackModal-list">
         {this.pendingFeedbacks.map((feedback) => {
-          const attrs = feedback.attributes || {};
-          const fromUserId =
-            feedback.relationships?.fromUser?.data?.id || feedback.relationships?.from?.data?.id || attrs.fromUserId || attrs.from_user_id;
-          const toUserId =
-            feedback.relationships?.toUser?.data?.id || feedback.relationships?.to?.data?.id || attrs.toUserId || attrs.to_user_id;
-
-          const fromUser = this.getUser(fromUserId, this.pendingIncluded);
-          const toUser = this.getUser(toUserId, this.pendingIncluded);
-
-          const type = attrs.type || 'positive';
+          const fromUser = feedback.fromUser() || undefined;
+          const toUser = feedback.toUser() || undefined;
+          const fromUserId = fromUser?.id() ?? feedback.fromUserId();
+          const toUserId = toUser?.id() ?? feedback.toUserId();
+          const type = feedback.type() || 'positive';
           const typeIcon = type === 'positive' ? 'thumbs-up' : type === 'negative' ? 'thumbs-down' : 'minus';
-          const role = attrs.role || 'buyer';
+          const role = feedback.role() || 'buyer';
           const roleIcon = role === 'buyer' ? 'cart-shopping' : role === 'seller' ? 'store' : 'right-left';
-          const date = attrs.createdAt;
+          const date = feedback.createdAt();
+          const comment = feedback.comment();
+          const discussionId = feedback.discussionId();
 
           return (
-            <div className={`FeedbackCard FeedbackCard--${type}`} key={feedback.id}>
+            <div className={`FeedbackCard FeedbackCard--${type}`} key={feedback.id()}>
               <div className="FeedbackCard-header">
                 <div className="FeedbackCard-users">
                   <div className="FeedbackCard-user">{this.renderUser(fromUser, fromUserId)}</div>
@@ -338,21 +337,21 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
                   {date && (
                     <span className="FeedbackCard-dateBadge">
                       <Icon name="far fa-clock" />
-                      <span>{humanTime(new Date(date))}</span>
+                      <span>{humanTime(date)}</span>
                     </span>
                   )}
                 </div>
               </div>
 
-              {attrs.comment && (
+              {comment && (
                 <div className="FeedbackCard-comment">
-                  <p>{attrs.comment}</p>
+                  <p>{comment}</p>
                 </div>
               )}
 
-              {attrs.discussionId && (
+              {discussionId && (
                 <a
-                  href={app.route('discussion', { id: attrs.discussionId })}
+                  href={app.route('discussion', { id: discussionId })}
                   className="FeedbackCard-discussion"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -410,56 +409,35 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
     return (
       <div className="ModerateUserFeedbackModal-list">
         {this.reports.map((report) => {
-          const reportAttrs = report.attributes || {};
-          const reporterId = report.relationships?.reporter?.data?.id || report.relationships?.user?.data?.id;
-          const reporter = this.getUser(reporterId, this.reportsIncluded);
-          const reportDate = reportAttrs.createdAt;
-
-          const feedbackId = report.relationships?.feedback?.data?.id;
-          const feedback = this.reportsIncluded.find(
-            (item: any) => item.type === 'trader-feedbacks' && String(item.id) === String(feedbackId)
-          );
-
-          let fromUser = null;
-          let toUser = null;
-          let fromUserId = null;
-          let toUserId = null;
-          let fbAttrs: any = {};
-          let fbType = 'positive';
-          let fbTypeIcon = 'thumbs-up';
-
-          if (feedback) {
-            fbAttrs = feedback.attributes || {};
-            fromUserId =
-              feedback.relationships?.fromUser?.data?.id ||
-              feedback.relationships?.from?.data?.id ||
-              fbAttrs.fromUserId ||
-              fbAttrs.from_user_id;
-            toUserId =
-              feedback.relationships?.toUser?.data?.id || feedback.relationships?.to?.data?.id || fbAttrs.toUserId || fbAttrs.to_user_id;
-            fromUser = this.getUser(fromUserId, this.reportsIncluded);
-            toUser = this.getUser(toUserId, this.reportsIncluded);
-            fbType = fbAttrs.type || 'positive';
-            fbTypeIcon = fbType === 'positive' ? 'thumbs-up' : fbType === 'negative' ? 'thumbs-down' : 'minus';
-          }
+          const reporter = report.reporter() || undefined;
+          const reportDate = report.createdAt();
+          const reason = report.reason();
+          const feedback = report.feedback() || undefined;
+          const fromUser = feedback?.fromUser() || undefined;
+          const toUser = feedback?.toUser() || undefined;
+          const fromUserId = fromUser?.id() ?? feedback?.fromUserId();
+          const toUserId = toUser?.id() ?? feedback?.toUserId();
+          const fbType = feedback?.type() || 'positive';
+          const fbTypeIcon = fbType === 'positive' ? 'thumbs-up' : fbType === 'negative' ? 'thumbs-down' : 'minus';
+          const fbComment = feedback?.comment();
 
           return (
-            <div className="ReportCard" key={report.id}>
+            <div className="ReportCard" key={report.id()}>
               <div className="ReportCard-header">
-                <div className="ReportCard-reporter">{this.renderUser(reporter, reporterId)}</div>
+                <div className="ReportCard-reporter">{this.renderUser(reporter, reporter?.id())}</div>
 
                 {reportDate && (
                   <span className="ReportCard-dateBadge">
                     <Icon name="far fa-clock" />
-                    <span>{humanTime(new Date(reportDate))}</span>
+                    <span>{humanTime(reportDate)}</span>
                   </span>
                 )}
               </div>
 
-              {reportAttrs.reason && (
+              {reason && (
                 <div className="ReportCard-reason">
                   <strong>{app.translator.trans('huseyinfiliz-traderfeedback.forum.report_modal.reason_label')}:</strong>
-                  <p>{reportAttrs.reason}</p>
+                  <p>{reason}</p>
                 </div>
               )}
 
@@ -481,9 +459,9 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
                     <div className="FeedbackCard-user">{this.renderUser(toUser, toUserId)}</div>
                   </div>
 
-                  {fbAttrs.comment && (
+                  {fbComment && (
                     <div className="ReportCard-feedbackComment">
-                      <p>{fbAttrs.comment}</p>
+                      <p>{fbComment}</p>
                     </div>
                   )}
                 </div>

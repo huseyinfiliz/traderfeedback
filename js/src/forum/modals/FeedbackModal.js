@@ -185,15 +185,15 @@ export default class FeedbackModal extends FormModal {
     m.redraw();
 
     const data = {
-      to_user_id: this.user.id(),
+      toUserId: Number(this.user.id()),
       type: this.type(),
       role: this.role(),
       comment: this.comment(),
     };
 
-    // Add discussion_id if provided
+    // Add discussionId if provided
     if (this.discussionId) {
-      data.discussion_id = this.discussionId;
+      data.discussionId = Number(this.discussionId);
     }
 
     app.store

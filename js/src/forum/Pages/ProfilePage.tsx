@@ -9,15 +9,15 @@ import FeedbackList from '../components/TraderFeedback/FeedbackList';
 import ReportModal from '../components/ReportModal';
 import type Mithril from 'mithril';
 import type User from 'flarum/common/models/User';
-import type { FeedbackData } from '../../common/types';
+import type Feedback from '../../common/models/Feedback';
+import type { ProfileStats } from '../../common/types';
 
 export default class ProfilePage extends UserPage {
-  feedbacks: FeedbackData[] = [];
-  stats: any = null;
+  feedbacks: Feedback[] = [];
+  stats: ProfileStats | null = null;
   loading: boolean = true;
   statsLoading: boolean = true;
   filter: string = 'all';
-  includedUsers: Map<string, any> = new Map();
 
   oninit(vnode: Mithril.Vnode) {
     super.oninit(vnode);
@@ -57,9 +57,8 @@ export default class ProfilePage extends UserPage {
 
         <FeedbackList
           feedbacks={this.feedbacks}
-          includedUsers={this.includedUsers}
-          onDelete={(feedback: any) => this.deleteFeedback(feedback)}
-          onReport={(feedback: any) => this.reportFeedback(feedback)}
+          onDelete={(feedback: Feedback) => this.deleteFeedback(feedback)}
+          onReport={(feedback: Feedback) => this.reportFeedback(feedback)}
         />
       </div>
     );
@@ -101,21 +100,18 @@ export default class ProfilePage extends UserPage {
 
     this.loading = true;
 
-    app
-      .request({
-        method: 'GET',
-        url: app.forum.attribute('apiUrl') + '/trader/feedback',
-        params: {
-          filter: {
-            user: this.user.id(),
-            type: this.filter === 'all' ? null : this.filter,
-          },
-        },
+    const filter: Record<string, string> = { user: this.user.id()! };
+    if (this.filter !== 'all') {
+      filter.type = this.filter;
+    }
+
+    app.store
+      .find<Feedback[]>('trader-feedbacks', {
+        filter,
+        sort: '-createdAt',
       })
-      .then((response: any) => {
-        app.store.pushPayload(response);
-        this.processIncludedUsers(response);
-        this.feedbacks = Array.isArray(response.data) ? response.data : [];
+      .then((results) => {
+        this.feedbacks = Array.isArray(results) ? results : [];
         this.loading = false;
         m.redraw();
       })
@@ -132,11 +128,11 @@ export default class ProfilePage extends UserPage {
     this.statsLoading = true;
 
     app
-      .request({
+      .request<any>({
         method: 'GET',
-        url: app.forum.attribute('apiUrl') + '/trader/stats/' + this.user.id(),
+        url: `${app.forum.attribute('apiUrl')}/trader-stats/user/${this.user.id()}`,
       })
-      .then((response: any) => {
+      .then((response) => {
         if (response && response.data) {
           app.store.pushPayload(response);
           const data = response.data.attributes || response.data;
@@ -159,17 +155,7 @@ export default class ProfilePage extends UserPage {
       });
   }
 
-  processIncludedUsers(response: any) {
-    if (response.included) {
-      response.included.forEach((item: any) => {
-        if (item.type === 'users') {
-          this.includedUsers.set(item.id, item.attributes);
-        }
-      });
-    }
-  }
-
-  getDefaultStats() {
+  getDefaultStats(): ProfileStats {
     return {
       score: 0,
       positive_count: 0,
@@ -178,28 +164,29 @@ export default class ProfilePage extends UserPage {
     };
   }
 
-  reportFeedback(feedback: FeedbackData) {
+  reportFeedback(feedback: Feedback) {
     app.modal.show(ReportModal, { feedback });
   }
 
-  async deleteFeedback(feedback: FeedbackData) {
-    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.forum.feedback_item.confirm_delete')) }))) {
+  async deleteFeedback(feedback: Feedback) {
+    if (
+      !(await app.confirm({
+        message: app.translator.trans('huseyinfiliz-traderfeedback.forum.feedback_item.confirm_delete'),
+        confirmText: app.translator.trans('huseyinfiliz-traderfeedback.forum.feedback_item.delete_button'),
+        danger: true,
+      }))
+    ) {
       return;
     }
 
     this.loading = true;
     m.redraw();
 
-    app
-      .request({
-        method: 'DELETE',
-        url: app.forum.attribute('apiUrl') + '/trader/feedback/' + feedback.id,
-      })
+    feedback
+      .delete()
       .then(() => {
         this.loading = false;
-        this.feedbacks = this.feedbacks.filter((f) => f.id !== feedback.id);
-        const record = app.store.getById('trader-feedbacks', feedback.id);
-        if (record) app.store.remove(record);
+        this.feedbacks = this.feedbacks.filter((f) => f.id() !== feedback.id());
         this.loadStats();
         if (this.user?.id()) app.store.find('users', this.user.id()!).then(() => m.redraw());
         app.alerts.show({ type: 'success' }, app.translator.trans('huseyinfiliz-traderfeedback.forum.feedback_item.delete_success'));

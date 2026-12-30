@@ -5,48 +5,48 @@ import Icon from 'flarum/common/components/Icon';
 import humanTime from 'flarum/common/helpers/humanTime';
 import FeedbackUserDisplay from './FeedbackUserDisplay';
 import type { ComponentAttrs } from 'flarum/common/Component';
-import type { FeedbackAttributes, FeedbackData, FeedbackRole, FeedbackType } from '../../../common/types';
+import type Feedback from '../../../common/models/Feedback';
+import type { FeedbackRole, FeedbackType } from '../../../common/types';
 
 export interface FeedbackItemAttrs extends ComponentAttrs {
-  feedback: FeedbackData;
-  includedUsers: Map<string, any>;
-  onDelete: (feedback: FeedbackData) => void;
-  onReport: (feedback: FeedbackData) => void;
+  feedback: Feedback;
+  onDelete: (feedback: Feedback) => void;
+  onReport: (feedback: Feedback) => void;
 }
 
 export default class FeedbackItem extends Component<FeedbackItemAttrs> {
   loading: boolean = false;
 
   view() {
-    const { feedback, includedUsers, onDelete, onReport } = this.attrs;
-    const attrs = feedback.attributes;
+    const { feedback } = this.attrs;
 
-    const fromUserRelationship = feedback.relationships?.fromUser?.data;
-    const fromUserId = fromUserRelationship?.id || attrs.fromUserId;
-
-    const feedbackDate = new Date(attrs.createdAt);
+    const fromUser = feedback.fromUser() || undefined;
+    const fromUserId = fromUser?.id() ?? feedback.fromUserId();
+    const type = (feedback.type() || 'positive') as FeedbackType;
+    const role = (feedback.role() || 'buyer') as FeedbackRole;
+    const createdAt = feedback.createdAt();
 
     return (
-      <div className={`FeedbackItem FeedbackItem--${attrs.type}`}>
+      <div className={`FeedbackItem FeedbackItem--${type}`}>
         <div className="FeedbackItem-header">
           <div className="FeedbackItem-headerLeft">
             {FeedbackUserDisplay.view({
+              user: fromUser,
               userId: fromUserId,
-              includedUsers: includedUsers,
             })}
 
-            {this.renderTypeBadge(attrs.type)}
-            {this.renderRoleBadge(attrs.role)}
+            {this.renderTypeBadge(type)}
+            {this.renderRoleBadge(role)}
           </div>
 
           <div className="FeedbackItem-headerRight">
-            <span className="FeedbackItem-date">{humanTime(feedbackDate)}</span>
-            {this.renderDiscussionLink(attrs)}
+            {createdAt && <span className="FeedbackItem-date">{humanTime(createdAt)}</span>}
+            {this.renderDiscussionLink(feedback)}
           </div>
         </div>
 
         <div className="FeedbackItem-comment">
-          {attrs.comment || app.translator.trans('huseyinfiliz-traderfeedback.forum.feedback_item.no_comment')}
+          {feedback.comment() || app.translator.trans('huseyinfiliz-traderfeedback.forum.feedback_item.no_comment')}
         </div>
 
         {this.renderActions(feedback, fromUserId)}
@@ -88,12 +88,13 @@ export default class FeedbackItem extends Component<FeedbackItemAttrs> {
     );
   }
 
-  renderDiscussionLink(attrs: FeedbackAttributes) {
-    if (!attrs.discussionId) {
+  renderDiscussionLink(feedback: Feedback) {
+    const discussionId = feedback.discussionId();
+    if (!discussionId) {
       return null;
     }
 
-    if (attrs.discussionExists === false) {
+    if (feedback.discussionExists() === false) {
       return (
         <span className="FeedbackItem-discussionLink FeedbackItem-discussionLink--deleted">
           <Icon name="fas fa-link-slash" />
@@ -101,7 +102,7 @@ export default class FeedbackItem extends Component<FeedbackItemAttrs> {
       );
     }
 
-    if (attrs.canViewDiscussion === false) {
+    if (feedback.canViewDiscussion() === false) {
       return (
         <span className="FeedbackItem-discussionLink FeedbackItem-discussionLink--locked">
           <Icon name="fas fa-lock" />
@@ -111,7 +112,7 @@ export default class FeedbackItem extends Component<FeedbackItemAttrs> {
 
     return (
       <a
-        href={app.route('discussion', { id: attrs.discussionId })}
+        href={app.route('discussion', { id: discussionId })}
         className="FeedbackItem-discussionLink"
         target="_blank"
         rel="noopener noreferrer"
@@ -127,13 +128,12 @@ export default class FeedbackItem extends Component<FeedbackItemAttrs> {
     );
   }
 
-  renderActions(feedback: FeedbackData, fromUserId: string | number) {
+  renderActions(feedback: Feedback, fromUserId: string | number) {
     const currentUser = app.session.user;
     if (!currentUser) return null;
 
-    const attrs = feedback.attributes;
-    const canReport = attrs.canReport === true;
-    const canDelete = attrs.canDelete === true;
+    const canReport = feedback.canReport() === true;
+    const canDelete = feedback.canDelete() === true;
     const isOwn = currentUser.id() === String(fromUserId);
 
     if (!canReport && !canDelete) {

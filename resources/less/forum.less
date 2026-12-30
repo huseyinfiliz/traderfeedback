@@ -119,7 +119,7 @@
     }
 
     .Button-badge {
-      margin-left: 6px;
+      margin-inline-start: 6px;
       background: #fff;
       color: var(--danger-color, #f44336);
       font-weight: bold;
@@ -140,10 +140,10 @@
   
   &-modBtnIcon,
   &-giveBtnIcon {
-    margin-right: 6px;
+    margin-inline-end: 6px;
     
     @media @phone {
-      margin-right: 4px;
+      margin-inline-end: 4px;
     }
   }
   
@@ -196,15 +196,15 @@
   
   // Feedback type indicators
   &--positive {
-    border-left: 3px solid #4CAF50;
+    border-inline-start: 3px solid #4CAF50;
   }
   
   &--neutral {
-    border-left: 3px solid #FF9800;
+    border-inline-start: 3px solid #FF9800;
   }
   
   &--negative {
-    border-left: 3px solid #f44336;
+    border-inline-start: 3px solid #f44336;
   }
   
   // Header section
@@ -485,7 +485,7 @@
   }
   
   &-actionText {
-    padding-left: 4px;
+    padding-inline-start: 4px;
     @media @phone {
       display: none;
     }
@@ -618,7 +618,7 @@
 // ============================================
 // Dark Mode Support
 // ============================================
-.dark-mode {
+[data-theme^=dark] {
   .FeedbackItem {
     &:hover {
       box-shadow: 0 2px 8px rgba(255, 255, 255, 0.05);
@@ -681,7 +681,7 @@
   &-prefix {
     font-weight: 600;
     color: var(--text-color);
-    margin-right: 2px;
+    margin-inline-end: 2px;
     
     @media @phone {
       display: none; // Hide prefix on mobile for space
@@ -695,7 +695,7 @@
 }
 
 // Dark mode support
-.dark-mode {
+[data-theme^=dark] {
   .TraderBadge {
     &--inline {
       background: fade(@primary-color, 18%);
@@ -706,7 +706,7 @@
 
 
 // ------------------------------------------
-// SelectUserModal Styles (EKLENDİ)
+// SelectUserModal Styles
 // ------------------------------------------
 .SelectUserModal {
   .Modal-body {
@@ -749,7 +749,7 @@
 
   .UserListItem-avatar {
     .Avatar--size(32px);
-    margin-right: 12px;
+    margin-inline-end: 12px;
     flex-shrink: 0;
   }
 
@@ -900,7 +900,7 @@
     gap: 15px;
     max-height: 550px;
     overflow-y: auto;
-    padding-right: 4px;
+    padding-inline-end: 4px;
   }
 
   &-userLink,
@@ -945,11 +945,12 @@
     &::before {
       content: '';
       position: absolute;
-      left: 0;
+      inset-inline-start: 0;
       top: 0;
       bottom: 0;
       width: 4px;
-      border-radius: 8px 0 0 8px;
+      border-start-start-radius: 8px;
+      border-end-start-radius: 8px;
     }
 
     &--positive::before {
@@ -1057,7 +1058,7 @@
   }
 
   .ReportCard {
-    border-left: 4px solid #f44336;
+    border-inline-start: 4px solid #f44336;
 
     &-reporter {
       display: flex;

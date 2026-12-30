@@ -57,17 +57,13 @@ export default class ReportModal extends FormModal {
 
     this.loading = true;
 
-    app
-      .request({
-        method: 'POST',
-        url:
-          app.forum.attribute('apiUrl') +
-          '/trader/feedback/' +
-          (typeof this.feedback.id === 'function' ? this.feedback.id() : this.feedback.id) +
-          '/report',
-        body: {
-          data: { attributes: { reason: this.reason.trim() } },
-        },
+    const feedbackId = typeof this.feedback.id === 'function' ? this.feedback.id() : this.feedback.id;
+
+    app.store
+      .createRecord('feedback-reports')
+      .save({
+        feedbackId: Number(feedbackId),
+        reason: this.reason.trim(),
       })
       .then(() => {
         this.loading = false;

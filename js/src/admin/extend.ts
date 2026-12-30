@@ -1,43 +1,43 @@
 import app from 'flarum/admin/app';
+import Extend from 'flarum/common/extenders';
+import commonExtend from '../common/extend';
 import TraderFeedbackSettingsPage from './TraderFeedbackSettingsPage';
 
-app.initializers.add('huseyinfiliz-traderfeedback', () => {
-  // Register the main settings page with tabs
-  app.registry
-    .for('huseyinfiliz-traderfeedback')
-    .registerPage(TraderFeedbackSettingsPage)
-    .registerPermission(
-      {
+export default [
+  ...commonExtend,
+
+  new Extend.Admin()
+    .page(TraderFeedbackSettingsPage)
+    .permission(
+      () => ({
         icon: 'fas fa-comment',
         label: app.translator.trans('huseyinfiliz-traderfeedback.admin.permissions.give_feedback'),
         permission: 'huseyinfiliz-traderfeedback.give',
-      },
-      'reply',
-      true
-    ) // Grant this permission to members by default.
-    .registerPermission(
-      {
+      }),
+      'reply'
+    )
+    .permission(
+      () => ({
         icon: 'fas fa-flag',
         label: app.translator.trans('huseyinfiliz-traderfeedback.admin.permissions.report_feedback'),
         permission: 'huseyinfiliz-traderfeedback.report',
-      },
-      'reply',
-      true
-    ) // Grant this permission to members by default.
-    .registerPermission(
-      {
+      }),
+      'reply'
+    )
+    .permission(
+      () => ({
         icon: 'fas fa-trash',
         label: app.translator.trans('huseyinfiliz-traderfeedback.admin.permissions.delete_feedback'),
         permission: 'huseyinfiliz-traderfeedback.delete',
-      },
+      }),
       'moderate'
     )
-    .registerPermission(
-      {
+    .permission(
+      () => ({
         icon: 'fas fa-shield-halved',
         label: app.translator.trans('huseyinfiliz-traderfeedback.admin.permissions.moderate_feedback'),
         permission: 'huseyinfiliz-traderfeedback.moderate',
-      },
+      }),
       'moderate'
-    );
-});
+    ),
+];
