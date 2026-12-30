@@ -182,8 +182,8 @@ export default class ProfilePage extends UserPage {
     app.modal.show(ReportModal, { feedback });
   }
 
-  deleteFeedback(feedback: FeedbackData) {
-    if (!confirm(String(app.translator.trans('huseyinfiliz-traderfeedback.forum.feedback_item.confirm_delete')))) {
+  async deleteFeedback(feedback: FeedbackData) {
+    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.forum.feedback_item.confirm_delete')) }))) {
       return;
     }
 

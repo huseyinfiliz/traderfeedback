@@ -288,8 +288,8 @@ export default class TraderFeedbackSettingsPage extends ExtensionPage {
     }
   }
 
-  approveFeedback(feedback: any) {
-    if (!confirm(String(app.translator.trans('huseyinfiliz-traderfeedback.admin.approvals.confirm_approve')))) return;
+  async approveFeedback(feedback: any) {
+    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.admin.approvals.confirm_approve')) }))) return;
 
     app
       .request({
@@ -308,8 +308,8 @@ export default class TraderFeedbackSettingsPage extends ExtensionPage {
       });
   }
 
-  rejectFeedback(feedback: any) {
-    if (!confirm(String(app.translator.trans('huseyinfiliz-traderfeedback.admin.approvals.confirm_reject')))) return;
+  async rejectFeedback(feedback: any) {
+    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.admin.approvals.confirm_reject')) }))) return;
 
     app
       .request({
@@ -328,8 +328,8 @@ export default class TraderFeedbackSettingsPage extends ExtensionPage {
       });
   }
 
-  dismissReport(report: any) {
-    if (!confirm(String(app.translator.trans('huseyinfiliz-traderfeedback.admin.reports.confirm_dismiss')))) return;
+  async dismissReport(report: any) {
+    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.admin.reports.confirm_dismiss')) }))) return;
 
     app
       .request({
@@ -348,8 +348,8 @@ export default class TraderFeedbackSettingsPage extends ExtensionPage {
       });
   }
 
-  deleteReportedFeedback(report: any) {
-    if (!confirm(String(app.translator.trans('huseyinfiliz-traderfeedback.admin.reports.confirm_delete')))) return;
+  async deleteReportedFeedback(report: any) {
+    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.admin.reports.confirm_delete')) }))) return;
 
     app
       .request({

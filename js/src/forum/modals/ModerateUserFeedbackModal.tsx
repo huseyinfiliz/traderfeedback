@@ -137,8 +137,8 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
     );
   }
 
-  approveFeedback(feedback: any) {
-    if (!confirm(String(app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_approve')))) {
+  async approveFeedback(feedback: any) {
+    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_approve')) }))) {
       return;
     }
 
@@ -164,8 +164,8 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
       });
   }
 
-  rejectFeedback(feedback: any) {
-    if (!confirm(String(app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_reject')))) {
+  async rejectFeedback(feedback: any) {
+    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_reject')) }))) {
       return;
     }
 
@@ -191,8 +191,8 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
       });
   }
 
-  dismissReport(report: any) {
-    if (!confirm(String(app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_dismiss')))) {
+  async dismissReport(report: any) {
+    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_dismiss')) }))) {
       return;
     }
 
@@ -218,8 +218,8 @@ export default class ModerateUserFeedbackModal extends Modal<ModerateUserFeedbac
       });
   }
 
-  deleteReportFeedback(report: any) {
-    if (!confirm(String(app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_delete')))) {
+  async deleteReportFeedback(report: any) {
+    if (!(await app.confirm({ message: String(app.translator.trans('huseyinfiliz-traderfeedback.forum.moderation.confirm_delete')) }))) {
       return;
     }
 
