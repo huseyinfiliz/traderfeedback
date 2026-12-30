@@ -30,8 +30,20 @@ class FeedbackUpdatedListener
 
         if (!$feedback->is_approved) {
             // Blueprint matching includes data, which has changed along with the feedback.
-            Notification::whereSubject($feedback)->whereIn('type', ['newFeedback', 'feedbackApproved', 'feedbackNeedsApproval'])
-                ->update(['is_deleted' => true]);
+            $query = Notification::whereSubject($feedback)
+                ->whereIn('type', ['newFeedback', 'feedbackApproved', 'feedbackNeedsApproval']);
+
+            $userIds = (clone $query)
+                ->where('is_deleted', false)
+                ->pluck('user_id')
+                ->all();
+
+            $query->update(['is_deleted' => true]);
+
+            if ($userIds) {
+                Notification::forgetCachedCounts($userIds);
+            }
+
             $this->moderatorNotifications->syncModerators(new FeedbackNeedsApprovalBlueprint($feedback), $actor->id);
 
             return;

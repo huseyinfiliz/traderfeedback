@@ -24,16 +24,18 @@ class ModeratorNotificationSyncer extends NotificationSyncer
                 ->get()
                 ->keyBy('user_id');
             $toUndelete = [];
+            $toRestore = [];
             $newRecipients = [];
 
             foreach ($users as $user) {
                 if ($notification = $existing->get($user->id)) {
                     $toUndelete[] = $notification->id;
-                } elseif (!static::$onePerUser || !in_array($user->id, static::$sentTo)) {
-                    $newRecipients[] = $user;
-                    if (static::$onePerUser) {
-                        static::$sentTo[] = $user->id;
+
+                    if ($notification->is_deleted) {
+                        $toRestore[] = $notification->user_id;
                     }
+                } else {
+                    $newRecipients[] = $user;
                 }
             }
 
@@ -41,12 +43,16 @@ class ModeratorNotificationSyncer extends NotificationSyncer
                 $this->setDeleted($toUndelete, false);
             }
 
+            if ($toRestore) {
+                Notification::forgetCachedCounts($toRestore);
+            }
+
             foreach (static::$beforeSendingCallbacks as $callback) {
                 $newRecipients = $callback($blueprint, $newRecipients);
             }
 
-            foreach (static::getNotificationDrivers() as $driver) {
-                $driver->send($blueprint, $newRecipients);
+            foreach (static::getNotificationDrivers() as $channel => $driver) {
+                $driver->send($blueprint, $this->limitToScope($blueprint, $channel, $newRecipients));
             }
         }
     }
