@@ -113,7 +113,7 @@ class FeedbackApiTest extends TestCase
 
     public function test_guest_can_view_approved_feedback()
     {
-        $response = $this->send($this->request('GET', '/api/trader/feedback/1'));
+        $response = $this->send($this->request('GET', '/api/trader-feedbacks/1'));
         $this->assertSame(200, $response->getStatusCode());
 
         $body = json_decode((string) $response->getBody(), true);
@@ -122,44 +122,44 @@ class FeedbackApiTest extends TestCase
 
     public function test_guest_cannot_view_pending_feedback()
     {
-        $response = $this->send($this->request('GET', '/api/trader/feedback/2'));
-        $this->assertSame(403, $response->getStatusCode());
+        $response = $this->send($this->request('GET', '/api/trader-feedbacks/2'));
+        $this->assertSame(404, $response->getStatusCode());
     }
 
     public function test_unrelated_user_cannot_view_pending_feedback()
     {
         $response = $this->send(
-            $this->request('GET', '/api/trader/feedback/2', [
+            $this->request('GET', '/api/trader-feedbacks/2', [
                 'authenticatedAs' => 4,
             ])
         );
-        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame(404, $response->getStatusCode());
     }
 
     public function test_author_cannot_view_own_pending_feedback()
     {
         $response = $this->send(
-            $this->request('GET', '/api/trader/feedback/2', [
+            $this->request('GET', '/api/trader-feedbacks/2', [
                 'authenticatedAs' => 2,
             ])
         );
-        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame(404, $response->getStatusCode());
     }
 
     public function test_recipient_cannot_view_own_pending_feedback()
     {
         $response = $this->send(
-            $this->request('GET', '/api/trader/feedback/2', [
+            $this->request('GET', '/api/trader-feedbacks/2', [
                 'authenticatedAs' => 3,
             ])
         );
-        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame(404, $response->getStatusCode());
     }
 
     public function test_admin_can_view_pending_feedback()
     {
         $response = $this->send(
-            $this->request('GET', '/api/trader/feedback/2', [
+            $this->request('GET', '/api/trader-feedbacks/2', [
                 'authenticatedAs' => 1,
             ])
         );
@@ -169,7 +169,7 @@ class FeedbackApiTest extends TestCase
     public function test_list_feedbacks_only_returns_approved_feedbacks_for_guest()
     {
         $response = $this->send(
-            $this->request('GET', '/api/trader/feedback')
+            $this->request('GET', '/api/trader-feedbacks')
                 ->withQueryParams(['filter' => ['user' => 3]])
         );
         $this->assertSame(200, $response->getStatusCode());
@@ -182,33 +182,35 @@ class FeedbackApiTest extends TestCase
 
     public function test_guest_cannot_create_feedback()
     {
-        $req = $this->request('POST', '/api/trader/feedback', [
+        $req = $this->request('POST', '/api/trader-feedbacks', [
             'json' => [
                 'data' => [
+                    'type'       => 'trader-feedbacks',
                     'attributes' => [
-                        'to_user_id' => 3,
-                        'type'       => 'positive',
-                        'role'       => 'buyer',
-                        'comment'    => 'This is a test comment that meets length requirements.',
+                        'toUserId' => 3,
+                        'type'     => 'positive',
+                        'role'     => 'buyer',
+                        'comment'  => 'This is a test comment that meets length requirements.',
                     ],
                 ],
             ],
         ])->withAttribute('bypassCsrfToken', true);
 
         $response = $this->send($req);
-        $this->assertContains($response->getStatusCode(), [401, 403]);
+        $this->assertSame(401, $response->getStatusCode());
     }
 
     public function test_user_cannot_give_feedback_to_self()
     {
-        $req = $this->request('POST', '/api/trader/feedback', ['authenticatedAs' => 2]);
+        $req = $this->request('POST', '/api/trader-feedbacks', ['authenticatedAs' => 2]);
         $req = $this->requestWithJsonBody($req, [
             'data' => [
+                'type'       => 'trader-feedbacks',
                 'attributes' => [
-                    'to_user_id' => 2,
-                    'type'       => 'positive',
-                    'role'       => 'buyer',
-                    'comment'    => 'This is a test comment that meets length requirements.',
+                    'toUserId' => 2,
+                    'type'     => 'positive',
+                    'role'     => 'buyer',
+                    'comment'  => 'This is a test comment that meets length requirements.',
                 ],
             ],
         ]);
@@ -219,9 +221,11 @@ class FeedbackApiTest extends TestCase
 
     public function test_unrelated_user_cannot_update_feedback()
     {
-        $req = $this->request('PATCH', '/api/trader/feedback/1', ['authenticatedAs' => 4]);
+        $req = $this->request('PATCH', '/api/trader-feedbacks/1', ['authenticatedAs' => 4]);
         $req = $this->requestWithJsonBody($req, [
             'data' => [
+                'type'       => 'trader-feedbacks',
+                'id'         => '1',
                 'attributes' => [
                     'comment' => 'Malicious update attempt by unrelated user.',
                 ],
@@ -234,9 +238,11 @@ class FeedbackApiTest extends TestCase
 
     public function test_author_can_update_feedback()
     {
-        $req = $this->request('PATCH', '/api/trader/feedback/1', ['authenticatedAs' => 2]);
+        $req = $this->request('PATCH', '/api/trader-feedbacks/1', ['authenticatedAs' => 2]);
         $req = $this->requestWithJsonBody($req, [
             'data' => [
+                'type'       => 'trader-feedbacks',
+                'id'         => '1',
                 'attributes' => [
                     'comment' => 'Updated comment by author that is long enough.',
                 ],
@@ -253,7 +259,7 @@ class FeedbackApiTest extends TestCase
     public function test_unrelated_user_cannot_delete_feedback()
     {
         $response = $this->send(
-            $this->request('DELETE', '/api/trader/feedback/1', ['authenticatedAs' => 4])
+            $this->request('DELETE', '/api/trader-feedbacks/1', ['authenticatedAs' => 4])
         );
         $this->assertSame(403, $response->getStatusCode());
     }
@@ -261,31 +267,81 @@ class FeedbackApiTest extends TestCase
     public function test_admin_can_delete_feedback()
     {
         $response = $this->send(
-            $this->request('DELETE', '/api/trader/feedback/1', ['authenticatedAs' => 1])
+            $this->request('DELETE', '/api/trader-feedbacks/1', ['authenticatedAs' => 1])
         );
         $this->assertSame(204, $response->getStatusCode());
     }
 
-    public function test_resource_mutations_are_unavailable_even_to_admin()
+    public function test_pending_filter_and_moderation_endpoints_require_moderate_permission()
     {
-        foreach ([['POST', '/api/trader-feedbacks'], ['PATCH', '/api/trader-feedbacks/1'], ['DELETE', '/api/trader-feedbacks/1'],
-            ['POST', '/api/feedback-reports'], ['DELETE', '/api/feedback-reports/1']] as [$method, $path]) {
-            $response = $this->mutate($method, $path, [], 1);
-            $this->assertContains($response->getStatusCode(), [404, 405], $method.' '.$path);
-        }
-        $this->assertSame(2, Feedback::count());
+        $guestPending = $this->send(
+            $this->request('GET', '/api/trader-feedbacks')->withQueryParams(['filter' => ['status' => 'pending']])
+        );
+        $this->assertContains($guestPending->getStatusCode(), [401, 403]);
+
+        $userPending = $this->send(
+            $this->request('GET', '/api/trader-feedbacks', ['authenticatedAs' => 4])
+                ->withQueryParams(['filter' => ['status' => 'pending']])
+        );
+        $this->assertSame(403, $userPending->getStatusCode());
+
+        $adminPending = $this->send(
+            $this->request('GET', '/api/trader-feedbacks', ['authenticatedAs' => 1])
+                ->withQueryParams(['filter' => ['status' => 'pending']])
+        );
+        $this->assertSame(200, $adminPending->getStatusCode());
+        $ids = array_column(json_decode((string) $adminPending->getBody(), true)['data'], 'id');
+        $this->assertSame(['2'], $ids);
+
+        $this->assertSame(404, $this->send($this->request('POST', '/api/trader-feedbacks/2/approve')->withAttribute('bypassCsrfToken', true))->getStatusCode());
+        $this->assertSame(404, $this->mutate('POST', '/api/trader-feedbacks/2/approve', [], 4)->getStatusCode());
+        $this->assertSame(404, $this->send($this->request('POST', '/api/trader-feedbacks/2/reject')->withAttribute('bypassCsrfToken', true))->getStatusCode());
+        $this->assertSame(404, $this->mutate('POST', '/api/trader-feedbacks/2/reject', [], 4)->getStatusCode());
+
+        $this->assertSame(401, $this->send($this->request('POST', '/api/trader-feedbacks/1/approve')->withAttribute('bypassCsrfToken', true))->getStatusCode());
+        $this->assertSame(403, $this->mutate('POST', '/api/trader-feedbacks/1/approve', [], 4)->getStatusCode());
+        $this->assertSame(401, $this->send($this->request('POST', '/api/trader-feedbacks/1/reject')->withAttribute('bypassCsrfToken', true))->getStatusCode());
+        $this->assertSame(403, $this->mutate('POST', '/api/trader-feedbacks/1/reject', [], 4)->getStatusCode());
+
+        $this->assertSame(401, $this->send($this->request('GET', '/api/feedback-reports'))->getStatusCode());
+        $this->assertSame(403, $this->send($this->request('GET', '/api/feedback-reports', ['authenticatedAs' => 4]))->getStatusCode());
+        $this->assertSame(200, $this->send($this->request('GET', '/api/feedback-reports', ['authenticatedAs' => 1]))->getStatusCode());
+
+        $this->assertSame(401, $this->send($this->request('POST', '/api/feedback-reports', [
+            'json' => ['data' => ['type' => 'feedback-reports', 'attributes' => ['feedbackId' => 1, 'reason' => 'Guest report.']]],
+        ])->withAttribute('bypassCsrfToken', true))->getStatusCode());
+
+        $this->database()->table('tfb_reports')->insert([
+            ['id' => 1, 'user_id' => 4, 'feedback_id' => 1, 'reason' => 'Dismiss test.', 'resolved' => false],
+            ['id' => 2, 'user_id' => 4, 'feedback_id' => 2, 'reason' => 'Reject test.', 'resolved' => false],
+        ]);
+        $this->assertSame(404, $this->send($this->request('POST', '/api/feedback-reports/1/dismiss')->withAttribute('bypassCsrfToken', true))->getStatusCode());
+        $this->assertSame(404, $this->mutate('POST', '/api/feedback-reports/1/dismiss', [], 4)->getStatusCode());
+        $this->assertSame(404, $this->send($this->request('POST', '/api/feedback-reports/2/reject')->withAttribute('bypassCsrfToken', true))->getStatusCode());
+        $this->assertSame(404, $this->mutate('POST', '/api/feedback-reports/2/reject', [], 4)->getStatusCode());
+
+        $dismissResponse = $this->mutate('POST', '/api/feedback-reports/1/dismiss', [], 1);
+        $this->assertSame(200, $dismissResponse->getStatusCode(), (string) $dismissResponse->getBody());
+        $this->assertTrue(json_decode((string) $dismissResponse->getBody(), true)['data']['attributes']['resolved']);
+
+        $rejectResponse = $this->mutate('POST', '/api/feedback-reports/2/reject', [], 1);
+        $this->assertSame(204, $rejectResponse->getStatusCode());
+        $this->assertNull(Feedback::find(2));
+        $this->assertTrue((bool) $this->database()->table('tfb_reports')->where('id', 2)->value('resolved'));
+        $stats = $this->app()->getContainer()->make(StatsService::class)->forUser(3);
+        $this->assertSame(1, $stats->positive_count);
     }
 
     public function test_create_validates_missing_required_fields()
     {
-        $response = $this->mutate('POST', '/api/trader/feedback', ['comment' => 'A sufficiently long comment.']);
+        $response = $this->mutate('POST', '/api/trader-feedbacks', ['comment' => 'A sufficiently long comment.']);
         $this->assertSame(422, $response->getStatusCode());
         $this->assertSame(2, Feedback::count());
     }
 
     public function test_create_sanitizes_and_records_feedback()
     {
-        $response = $this->mutate('POST', '/api/trader/feedback', $this->validFeedback(['comment' => '<b>A successful transaction.</b>']));
+        $response = $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback(['comment' => '<b>A successful transaction.</b>']));
         $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
         $feedback = Feedback::latest('id')->first();
         $this->assertSame(4, $feedback->from_user_id);
@@ -297,7 +353,7 @@ class FeedbackApiTest extends TestCase
     public function test_create_requires_approval_when_configured()
     {
         $this->setting('huseyinfiliz.traderfeedback.requireApproval', true);
-        $response = $this->mutate('POST', '/api/trader/feedback', $this->validFeedback());
+        $response = $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback());
         $this->assertSame(201, $response->getStatusCode());
         $this->assertFalse(Feedback::latest('id')->first()->is_approved);
     }
@@ -305,26 +361,30 @@ class FeedbackApiTest extends TestCase
     public function test_author_edit_returns_to_moderation_and_updates_stats()
     {
         $this->setting('huseyinfiliz.traderfeedback.requireApproval', true);
-        $response = $this->mutate('PATCH', '/api/trader/feedback/1', ['type' => 'negative'], 2);
+        $statsService = $this->app()->getContainer()->make(StatsService::class);
+        $statsService->updateUserStats(3);
+        $this->assertSame(1, (int) $this->database()->table('tfb_stats')->where('user_id', 3)->value('positive_count'));
+
+        $response = $this->mutate('PATCH', '/api/trader-feedbacks/1', ['type' => 'negative'], 2);
         $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
         $feedback = Feedback::findOrFail(1);
         $this->assertFalse($feedback->is_approved);
         $this->assertNull($feedback->approved_by_id);
-        $stats = $this->app()->getContainer()->make(StatsService::class)->forUser(3);
-        $this->assertSame(0, $stats->positive_count + $stats->negative_count);
-        $this->assertSame(403, $this->send($this->request('GET', '/api/trader/feedback/1'))->getStatusCode());
-        $response = $this->mutate('POST', '/api/trader/feedback/1/approve', [], 1);
+        $this->assertSame(0, (int) $this->database()->table('tfb_stats')->where('user_id', 3)->value('positive_count'));
+        $this->assertSame(0, (int) $this->database()->table('tfb_stats')->where('user_id', 3)->value('negative_count'));
+        $this->assertSame(404, $this->send($this->request('GET', '/api/trader-feedbacks/1'))->getStatusCode());
+        $response = $this->mutate('POST', '/api/trader-feedbacks/1/approve', [], 1);
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(1, $this->app()->getContainer()->make(StatsService::class)->forUser(3)->negative_count);
+        $this->assertSame(1, (int) $this->database()->table('tfb_stats')->where('user_id', 3)->value('negative_count'));
     }
 
     public function test_moderator_edit_and_no_op_edit_do_not_reset_approval()
     {
         $this->setting('huseyinfiliz.traderfeedback.requireApproval', true);
-        $response = $this->mutate('PATCH', '/api/trader/feedback/1', ['comment' => 'A moderator corrected this feedback.'], 1);
+        $response = $this->mutate('PATCH', '/api/trader-feedbacks/1', ['comment' => 'A moderator corrected this feedback.'], 1);
         $this->assertSame(200, $response->getStatusCode());
         $this->assertTrue(Feedback::findOrFail(1)->is_approved);
-        $response = $this->mutate('PATCH', '/api/trader/feedback/1', ['comment' => 'A moderator corrected this feedback.'], 2);
+        $response = $this->mutate('PATCH', '/api/trader-feedbacks/1', ['comment' => 'A moderator corrected this feedback.'], 2);
         $this->assertSame(200, $response->getStatusCode());
         $this->assertTrue(Feedback::findOrFail(1)->is_approved);
     }
@@ -332,8 +392,8 @@ class FeedbackApiTest extends TestCase
     public function test_negative_feedback_setting_is_enforced_on_create_and_update()
     {
         $this->setting('huseyinfiliz.traderfeedback.allowNegative', false);
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback', $this->validFeedback(['type' => 'negative']))->getStatusCode());
-        $this->assertSame(422, $this->mutate('PATCH', '/api/trader/feedback/1', ['type' => 'negative'], 2)->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback(['type' => 'negative']))->getStatusCode());
+        $this->assertSame(422, $this->mutate('PATCH', '/api/trader-feedbacks/1', ['type' => 'negative'], 2)->getStatusCode());
         $this->assertSame('positive', Feedback::findOrFail(1)->type);
     }
 
@@ -343,7 +403,7 @@ class FeedbackApiTest extends TestCase
         $this->setting('huseyinfiliz.traderfeedback.maxLength', 40);
         foreach ([['comment' => 'short'], ['comment' => str_repeat('x', 41)], ['comment' => []], ['comment' => null],
             ['role' => 'invalid'], ['type' => 'invalid']] as $changes) {
-            $this->assertSame(422, $this->mutate('PATCH', '/api/trader/feedback/1', $changes, 2)->getStatusCode());
+            $this->assertSame(422, $this->mutate('PATCH', '/api/trader-feedbacks/1', $changes, 2)->getStatusCode());
         }
     }
 
@@ -351,18 +411,18 @@ class FeedbackApiTest extends TestCase
     {
         $this->setting('huseyinfiliz.traderfeedback.minDays', 30);
         $this->setting('huseyinfiliz.traderfeedback.minPosts', 100);
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback', $this->validFeedback())->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback())->getStatusCode());
         User::whereKey(4)->update(['joined_at' => Carbon::now()->subDays(40)]);
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback', $this->validFeedback())->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback())->getStatusCode());
         User::whereKey(4)->update(['comment_count' => 100]);
-        $this->assertSame(201, $this->mutate('POST', '/api/trader/feedback', $this->validFeedback())->getStatusCode());
+        $this->assertSame(201, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback())->getStatusCode());
     }
 
     public function test_rate_limit_includes_recently_deleted_feedback()
     {
-        $this->assertSame(201, $this->mutate('POST', '/api/trader/feedback', $this->validFeedback())->getStatusCode());
+        $this->assertSame(201, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback())->getStatusCode());
         Feedback::where('from_user_id', 4)->delete();
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback', $this->validFeedback())->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback())->getStatusCode());
     }
 
     public function test_deleting_an_author_recalculates_recipient_stats()
@@ -378,24 +438,24 @@ class FeedbackApiTest extends TestCase
     public function test_one_per_discussion_is_enforced_after_rate_limit_expires()
     {
         $this->setting('huseyinfiliz.traderfeedback.onePerDiscussion', true);
-        $data = $this->validFeedback(['discussion_id' => 1]);
-        $this->assertSame(201, $this->mutate('POST', '/api/trader/feedback', $data)->getStatusCode());
+        $data = $this->validFeedback(['discussionId' => 1]);
+        $this->assertSame(201, $this->mutate('POST', '/api/trader-feedbacks', $data)->getStatusCode());
         Feedback::where('from_user_id', 4)->update(['created_at' => Carbon::now()->subMinutes(2)]);
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback', $data)->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $data)->getStatusCode());
     }
 
     public function test_lock_restriction_requires_a_locked_discussion()
     {
         $this->setting('huseyinfiliz.traderfeedback.feedbackOnlyWhenLocked', true);
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback', $this->validFeedback())->getStatusCode());
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback', $this->validFeedback(['discussion_id' => 1]))->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback())->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback(['discussionId' => 1]))->getStatusCode());
     }
 
     public function test_tag_restriction_cannot_be_bypassed_when_tags_extension_is_absent()
     {
         $this->setting('huseyinfiliz.traderfeedback.feedbackActionTagFilter', '["1"]');
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback', $this->validFeedback())->getStatusCode());
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback', $this->validFeedback(['discussion_id' => 1]))->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback())->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback(['discussionId' => 1]))->getStatusCode());
     }
 
     public function test_lock_restriction_accepts_a_locked_discussion_with_lock_extension()
@@ -404,7 +464,7 @@ class FeedbackApiTest extends TestCase
         $this->setting('huseyinfiliz.traderfeedback.feedbackOnlyWhenLocked', true);
         $this->app();
         Discussion::whereKey(1)->update(['is_locked' => true]);
-        $response = $this->mutate('POST', '/api/trader/feedback', $this->validFeedback(['discussion_id' => 1]));
+        $response = $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback(['discussionId' => 1]));
         $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
     }
 
@@ -419,10 +479,10 @@ class FeedbackApiTest extends TestCase
             ],
             'discussion_tag' => [['discussion_id' => 1, 'tag_id' => 2]],
         ]);
-        $data = $this->validFeedback(['discussion_id' => 1]);
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback', $data)->getStatusCode());
+        $data = $this->validFeedback(['discussionId' => 1]);
+        $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $data)->getStatusCode());
         $this->database()->table('discussion_tag')->where('discussion_id', 1)->update(['tag_id' => 1]);
-        $response = $this->mutate('POST', '/api/trader/feedback', $data);
+        $response = $this->mutate('POST', '/api/trader-feedbacks', $data);
         $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
     }
 
@@ -430,17 +490,12 @@ class FeedbackApiTest extends TestCase
     {
         $this->app();
         Discussion::whereKey(1)->update(['hidden_at' => Carbon::now()]);
-        $response = $this->send($this->request('GET', '/api/trader/feedback/1'));
-        $this->assertSame(200, $response->getStatusCode());
-        $body = json_decode((string) $response->getBody(), true);
-        $this->assertNull($body['data']['attributes']['discussionId']);
-        $this->assertEmpty(array_filter($body['included'], fn ($item) => $item['type'] === 'discussions'));
         $resource = $this->send($this->request('GET', '/api/trader-feedbacks/1'));
         $this->assertSame(200, $resource->getStatusCode());
         $resourceBody = json_decode((string) $resource->getBody(), true);
         $this->assertNull($resourceBody['data']['attributes']['discussionId']);
         $this->assertEmpty(array_filter($resourceBody['included'] ?? [], fn ($item) => $item['type'] === 'discussions'));
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback', $this->validFeedback(['discussion_id' => 1]))->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback(['discussionId' => 1]))->getStatusCode());
     }
 
     public function test_visibility_scopes_are_respected_by_creation_and_serialization()
@@ -450,22 +505,28 @@ class FeedbackApiTest extends TestCase
                 $query->where('discussions.id', '!=', 1);
             }
         }));
-        $response = $this->send($this->request('GET', '/api/trader/feedback'));
+        $response = $this->send($this->request('GET', '/api/trader-feedbacks'));
         $body = json_decode((string) $response->getBody(), true);
-        $this->assertEmpty(array_filter($body['included'], fn ($item) => $item['type'] === 'discussions'));
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback', $this->validFeedback(['discussion_id' => 1]))->getStatusCode());
+        $this->assertEmpty(array_filter($body['included'] ?? [], fn ($item) => $item['type'] === 'discussions'));
+        $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback(['discussionId' => 1]))->getStatusCode());
     }
 
-    public function test_closed_forum_blocks_custom_feedback_and_stats_reads()
+    public function test_closed_forum_blocks_feedback_and_stats_reads()
     {
         $this->app();
         $this->database()->table('group_permission')->where('permission', 'viewForum')->delete();
 
-        foreach (['/api/trader/feedback', '/api/trader/feedback/1', '/api/trader/stats/3'] as $path) {
-            $response = $this->send($this->request('GET', $path));
-            $this->assertSame(403, $response->getStatusCode(), $path);
-            $this->assertStringNotContainsString('This is an approved feedback', (string) $response->getBody());
-        }
+        $indexResponse = $this->send($this->request('GET', '/api/trader-feedbacks'));
+        $this->assertSame(200, $indexResponse->getStatusCode());
+        $this->assertSame([], json_decode((string) $indexResponse->getBody(), true)['data']);
+        $this->assertStringNotContainsString('This is an approved feedback', (string) $indexResponse->getBody());
+
+        $showResponse = $this->send($this->request('GET', '/api/trader-feedbacks/1'));
+        $this->assertSame(404, $showResponse->getStatusCode());
+        $this->assertStringNotContainsString('This is an approved feedback', (string) $showResponse->getBody());
+
+        $statsResponse = $this->send($this->request('GET', '/api/trader-stats/user/3'));
+        $this->assertSame(403, $statsResponse->getStatusCode());
     }
 
     public function test_forum_policy_denial_scopes_resources_and_owner_relationships()
@@ -485,9 +546,7 @@ class FeedbackApiTest extends TestCase
         $this->assertTrue($guest->hasPermission('viewForum'));
         $this->assertFalse($guest->can('viewForum'));
 
-        foreach (['/api/trader/feedback/1', '/api/trader/stats/2'] as $path) {
-            $this->assertSame(403, $this->send($this->request('GET', $path))->getStatusCode(), $path);
-        }
+        $this->assertSame(403, $this->send($this->request('GET', '/api/trader-stats/user/2'))->getStatusCode());
         foreach (['/api/trader-feedbacks/1', '/api/trader-stats/1'] as $path) {
             $this->assertSame(404, $this->send($this->request('GET', $path))->getStatusCode(), $path);
         }
@@ -505,15 +564,13 @@ class FeedbackApiTest extends TestCase
         $this->assertEmpty(array_filter($body['included'] ?? [], fn ($item) => in_array($item['type'], ['trader-feedbacks', 'trader-stats'], true)));
     }
 
-    public function test_feedback_model_visibility_applies_to_custom_resources_and_includes()
+    public function test_feedback_model_visibility_applies_to_resources_and_includes()
     {
         $this->extend((new Extend\ModelVisibility(Feedback::class))->scope(function (User $actor, Builder $query) {
             $query->where('tfb_feedbacks.id', '!=', 1);
         }));
-        foreach (['/api/trader/feedback/1', '/api/trader-feedbacks/1'] as $path) {
-            $this->assertSame(404, $this->send($this->request('GET', $path))->getStatusCode(), $path);
-        }
-        $response = $this->send($this->request('GET', '/api/trader/feedback'));
+        $this->assertSame(404, $this->send($this->request('GET', '/api/trader-feedbacks/1'))->getStatusCode());
+        $response = $this->send($this->request('GET', '/api/trader-feedbacks'));
         $this->assertSame([], json_decode((string) $response->getBody(), true)['data']);
         $response = $this->send($this->request('GET', '/api/users/3')->withQueryParams(['include' => 'feedbacksReceived']));
         $this->assertSame(200, $response->getStatusCode());
@@ -555,22 +612,22 @@ class FeedbackApiTest extends TestCase
 
     public function test_report_permission_and_visibility_are_required()
     {
-        $this->assertSame(403, $this->mutate('POST', '/api/trader/feedback/1/report', ['reason' => 'A reason.'])->getStatusCode());
-        $this->assertSame(403, $this->mutate('POST', '/api/trader/feedback/2/report', ['reason' => 'A reason.'], 2)->getStatusCode());
+        $this->assertSame(403, $this->mutate('POST', '/api/feedback-reports', ['feedbackId' => 1, 'reason' => 'A reason.'])->getStatusCode());
+        $this->assertSame(403, $this->mutate('POST', '/api/feedback-reports', ['feedbackId' => 2, 'reason' => 'A reason.'], 2)->getStatusCode());
     }
 
     public function test_report_creation_validation_rate_limit_and_resolved_duplicates()
     {
         $this->prepareDatabase(['group_permission' => [['group_id' => 3, 'permission' => 'huseyinfiliz-traderfeedback.report']]]);
-        $path = '/api/trader/feedback/1/report';
-        $this->assertSame(422, $this->mutate('POST', $path, ['reason' => ''])->getStatusCode());
-        $this->assertSame(422, $this->mutate('POST', $path, ['reason' => str_repeat('x', 1001)])->getStatusCode());
-        $response = $this->mutate('POST', $path, ['reason' => '<b>This needs review.</b>']);
+        $path = '/api/feedback-reports';
+        $this->assertSame(422, $this->mutate('POST', $path, ['feedbackId' => 1, 'reason' => ''])->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', $path, ['feedbackId' => 1, 'reason' => str_repeat('x', 1001)])->getStatusCode());
+        $response = $this->mutate('POST', $path, ['feedbackId' => 1, 'reason' => '<b>This needs review.</b>']);
         $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
         $report = $this->database()->table('tfb_reports')->first();
         $this->assertSame('This needs review.', $report->reason);
         $this->database()->table('tfb_reports')->where('id', $report->id)->update(['resolved' => true]);
-        $this->assertSame(422, $this->mutate('POST', $path, ['reason' => 'Another reason.'])->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', $path, ['feedbackId' => 1, 'reason' => 'Another reason.'])->getStatusCode());
     }
 
     public function test_reports_are_rate_limited_across_different_feedback()
@@ -578,25 +635,25 @@ class FeedbackApiTest extends TestCase
         $this->prepareDatabase(['group_permission' => [['group_id' => 3, 'permission' => 'huseyinfiliz-traderfeedback.report']]]);
         $this->app();
         Feedback::whereKey(2)->update(['is_approved' => true]);
-        $this->assertSame(201, $this->mutate('POST', '/api/trader/feedback/1/report', ['reason' => 'Needs review.'])->getStatusCode());
-        $this->assertSame(422, $this->mutate('POST', '/api/trader/feedback/2/report', ['reason' => 'Also needs review.'])->getStatusCode());
+        $this->assertSame(201, $this->mutate('POST', '/api/feedback-reports', ['feedbackId' => 1, 'reason' => 'Needs review.'])->getStatusCode());
+        $this->assertSame(422, $this->mutate('POST', '/api/feedback-reports', ['feedbackId' => 2, 'reason' => 'Also needs review.'])->getStatusCode());
         $this->assertSame(1, $this->database()->table('tfb_reports')->count());
     }
 
     public function test_participant_selection_respects_discussion_visibility()
     {
-        $response = $this->send($this->request('GET', '/api/trader/discussions/1/participants', ['authenticatedAs' => 4]));
+        $response = $this->send($this->request('GET', '/api/discussions/1/trader-participants', ['authenticatedAs' => 4]));
         $this->assertSame(200, $response->getStatusCode());
         $body = json_decode((string) $response->getBody(), true);
         $this->assertContains('2', array_column($body['data'], 'id'));
         Discussion::whereKey(1)->update(['hidden_at' => Carbon::now()]);
-        $response = $this->send($this->request('GET', '/api/trader/discussions/1/participants', ['authenticatedAs' => 4]));
+        $response = $this->send($this->request('GET', '/api/discussions/1/trader-participants', ['authenticatedAs' => 4]));
         $this->assertSame(404, $response->getStatusCode());
     }
 
     public function test_participant_selection_requires_registration_and_feedback_permission()
     {
-        $path = '/api/trader/discussions/1/participants';
+        $path = '/api/discussions/1/trader-participants';
         $this->prepareDatabase([
             User::class => [array_merge($this->normalUser(), [
                 'id'                 => 5,
@@ -613,7 +670,7 @@ class FeedbackApiTest extends TestCase
     {
         $this->app();
         $this->database()->table('group_permission')->where('permission', 'huseyinfiliz-traderfeedback.give')->delete();
-        $response = $this->send($this->request('GET', '/api/trader/discussions/1/participants', ['authenticatedAs' => 4]));
+        $response = $this->send($this->request('GET', '/api/discussions/1/trader-participants', ['authenticatedAs' => 4]));
         $this->assertSame(403, $response->getStatusCode());
     }
 
@@ -631,7 +688,7 @@ class FeedbackApiTest extends TestCase
                 'hidden_at'     => Carbon::now()->toDateTimeString(),
             ]],
         ]);
-        $path = '/api/trader/discussions/1/participants';
+        $path = '/api/discussions/1/trader-participants';
         $response = $this->send($this->request('GET', $path, ['authenticatedAs' => 4]));
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame(['2'], array_column(json_decode((string) $response->getBody(), true)['data'], 'id'));
@@ -645,7 +702,7 @@ class FeedbackApiTest extends TestCase
         $this->extend((new Extend\ModelVisibility(Post::class))->scope(function (User $actor, Builder $query) {
             $query->where('posts.id', '!=', 1);
         }));
-        $response = $this->send($this->request('GET', '/api/trader/discussions/1/participants', ['authenticatedAs' => 4]));
+        $response = $this->send($this->request('GET', '/api/discussions/1/trader-participants', ['authenticatedAs' => 4]));
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame([], json_decode((string) $response->getBody(), true)['data']);
     }
@@ -655,7 +712,7 @@ class FeedbackApiTest extends TestCase
         $this->extend((new Extend\ModelVisibility(User::class))->scope(function (User $actor, Builder $query) {
             $query->where('users.id', '!=', 2);
         }));
-        $response = $this->send($this->request('GET', '/api/trader/discussions/1/participants', ['authenticatedAs' => 4]));
+        $response = $this->send($this->request('GET', '/api/discussions/1/trader-participants', ['authenticatedAs' => 4]));
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame([], json_decode((string) $response->getBody(), true)['data']);
     }
@@ -682,7 +739,7 @@ class FeedbackApiTest extends TestCase
             'group_permission' => [['group_id' => 3, 'permission' => 'huseyinfiliz-traderfeedback.moderate']],
         ]);
         $this->setting('huseyinfiliz.traderfeedback.requireApproval', true);
-        $response = $this->mutate('POST', '/api/trader/feedback', $this->validFeedback());
+        $response = $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback());
         $this->assertSame(201, $response->getStatusCode(), (string) $response->getBody());
 
         $feedback = Feedback::latest('id')->firstOrFail();
@@ -712,9 +769,9 @@ class FeedbackApiTest extends TestCase
     public function test_moderation_actions_are_recorded_when_audit_is_enabled()
     {
         $this->extension('flarum-audit');
-        $this->assertSame(200, $this->mutate('POST', '/api/trader/feedback/2/approve', [], 1)->getStatusCode());
+        $this->assertSame(200, $this->mutate('POST', '/api/trader-feedbacks/2/approve', [], 1)->getStatusCode());
         $this->assertTrue($this->database()->table('audit_log')->where('action', 'traderfeedback.approved')->where('actor_id', 1)->exists());
-        $this->assertSame(204, $this->mutate('DELETE', '/api/trader/feedback/1', [], 1)->getStatusCode());
+        $this->assertSame(204, $this->mutate('DELETE', '/api/trader-feedbacks/1', [], 1)->getStatusCode());
         $this->assertTrue($this->database()->table('audit_log')->where('action', 'traderfeedback.deleted')->where('actor_id', 1)->exists());
     }
 
@@ -731,16 +788,46 @@ class FeedbackApiTest extends TestCase
         }
     }
 
+    public function test_posts_and_discussions_omit_trader_stats_when_badge_setting_disabled()
+    {
+        $this->setting('huseyinfiliz.traderfeedback.showBadgeInPosts', false);
+        $stats = $this->app()->getContainer()->make(StatsService::class);
+        $stats->updateUserStats(2);
+        $stats->updateUserStats(3);
+
+        $userResponse = $this->send($this->request('GET', '/api/users/3'));
+        $this->assertSame(200, $userResponse->getStatusCode());
+        $userBody = json_decode((string) $userResponse->getBody(), true);
+        $this->assertNotEmpty(array_filter($userBody['included'] ?? [], fn ($item) => $item['type'] === 'trader-stats'));
+
+        foreach (['/api/posts/1', '/api/discussions/1'] as $path) {
+            $response = $this->send($this->request('GET', $path));
+            $this->assertSame(200, $response->getStatusCode(), $path);
+            $body = json_decode((string) $response->getBody(), true);
+            $this->assertEmpty(array_filter($body['included'] ?? [], fn ($item) => $item['type'] === 'trader-stats'), $path);
+        }
+    }
+
     private function validFeedback(array $overrides = []): array
     {
-        return array_merge(['to_user_id' => 3, 'type' => 'positive', 'role' => 'buyer', 'comment' => 'A successful trade with this member.'], $overrides);
+        return array_merge(['toUserId' => 3, 'type' => 'positive', 'role' => 'buyer', 'comment' => 'A successful trade with this member.'], $overrides);
     }
 
     private function mutate(string $method, string $path, array $attributes, int $actor = 4)
     {
+        $data = ['attributes' => $attributes];
+        if (str_starts_with($path, '/api/trader-feedbacks')) {
+            $data['type'] = 'trader-feedbacks';
+        } elseif (str_starts_with($path, '/api/feedback-reports')) {
+            $data['type'] = 'feedback-reports';
+        }
+        if ($method === 'PATCH' && preg_match('#/(\d+)$#', $path, $matches)) {
+            $data['id'] = $matches[1];
+        }
+
         return $this->send($this->requestWithJsonBody(
             $this->request($method, $path, ['authenticatedAs' => $actor]),
-            ['data' => ['attributes' => $attributes]]
+            ['data' => $data]
         ));
     }
 }

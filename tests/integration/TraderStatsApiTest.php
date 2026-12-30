@@ -132,7 +132,7 @@ class TraderStatsApiTest extends TestCase
 
     public function test_guest_can_fetch_trader_stats()
     {
-        $response = $this->send($this->request('GET', '/api/trader/stats/3'));
+        $response = $this->send($this->request('GET', '/api/trader-stats/user/3'));
         $this->assertSame(200, $response->getStatusCode());
 
         $body = json_decode((string) $response->getBody(), true);
@@ -144,7 +144,7 @@ class TraderStatsApiTest extends TestCase
 
     public function test_nonexistent_user_returns_not_found_without_writing_stats()
     {
-        $response = $this->send($this->request('GET', '/api/trader/stats/999999'));
+        $response = $this->send($this->request('GET', '/api/trader-stats/user/999999'));
         $this->assertSame(404, $response->getStatusCode());
         $this->assertSame(1, $this->database()->table('tfb_stats')->count());
     }
@@ -153,7 +153,7 @@ class TraderStatsApiTest extends TestCase
     {
         $this->app();
         $this->database()->table('tfb_stats')->delete();
-        $response = $this->send($this->request('GET', '/api/trader/stats/3'));
+        $response = $this->send($this->request('GET', '/api/trader-stats/user/3'));
         $this->assertSame(200, $response->getStatusCode());
         $body = json_decode((string) $response->getBody(), true);
         $this->assertSame(4, $body['data']['attributes']['positiveCount']);
@@ -163,18 +163,18 @@ class TraderStatsApiTest extends TestCase
     public function test_stats_summary_requires_moderate_permission()
     {
         // Guest cannot view summary
-        $response = $this->send($this->request('GET', '/api/trader/stats/summary'));
-        $this->assertSame(403, $response->getStatusCode());
+        $response = $this->send($this->request('GET', '/api/trader-stats/summary'));
+        $this->assertSame(401, $response->getStatusCode());
 
         // Normal user cannot view summary
         $response = $this->send(
-            $this->request('GET', '/api/trader/stats/summary', ['authenticatedAs' => 2])
+            $this->request('GET', '/api/trader-stats/summary', ['authenticatedAs' => 2])
         );
         $this->assertSame(403, $response->getStatusCode());
 
         // Admin can view summary
         $response = $this->send(
-            $this->request('GET', '/api/trader/stats/summary', ['authenticatedAs' => 1])
+            $this->request('GET', '/api/trader-stats/summary', ['authenticatedAs' => 1])
         );
         $this->assertSame(200, $response->getStatusCode());
     }
