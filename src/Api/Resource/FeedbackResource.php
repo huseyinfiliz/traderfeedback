@@ -173,7 +173,10 @@ class FeedbackResource extends AbstractDatabaseResource
             Schema\Boolean::make('discussionExists')
                 ->get(fn (Feedback $feedback): bool => $feedback->relationLoaded('discussion') && $feedback->discussion !== null),
             Schema\Boolean::make('canViewDiscussion')
-                ->get(fn (Feedback $feedback): bool => $feedback->relationLoaded('discussion') && $feedback->discussion !== null),
+                // DiscussionResource scopes the eager-loaded relation to the actor, including private and hidden discussions.
+                ->get(fn (Feedback $feedback, Context $context): bool => $context->getActor()->can('viewForum')
+                    && $feedback->relationLoaded('discussion')
+                    && $feedback->discussion !== null),
             Schema\Boolean::make('canEdit')
                 ->get(fn (Feedback $feedback, Context $context): bool => $context->getActor()->can('edit', $feedback)),
             Schema\Boolean::make('canDelete')

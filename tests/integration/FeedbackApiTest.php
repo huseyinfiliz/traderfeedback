@@ -118,6 +118,8 @@ class FeedbackApiTest extends TestCase
 
         $body = json_decode((string) $response->getBody(), true);
         $this->assertSame('1', $body['data']['id']);
+        $this->assertTrue($body['data']['attributes']['canViewDiscussion']);
+        $this->assertSame(1, $body['data']['attributes']['discussionId']);
     }
 
     public function test_guest_cannot_view_pending_feedback()
@@ -494,8 +496,27 @@ class FeedbackApiTest extends TestCase
         $this->assertSame(200, $resource->getStatusCode());
         $resourceBody = json_decode((string) $resource->getBody(), true);
         $this->assertNull($resourceBody['data']['attributes']['discussionId']);
+        $this->assertFalse($resourceBody['data']['attributes']['canViewDiscussion']);
         $this->assertEmpty(array_filter($resourceBody['included'] ?? [], fn ($item) => $item['type'] === 'discussions'));
         $this->assertSame(422, $this->mutate('POST', '/api/trader-feedbacks', $this->validFeedback(['discussionId' => 1]))->getStatusCode());
+    }
+
+    public function test_private_discussion_is_omitted_from_feedback_reads()
+    {
+        $this->app();
+        Discussion::whereKey(1)->update(['is_private' => true]);
+
+        foreach (['/api/trader-feedbacks', '/api/trader-feedbacks/1'] as $path) {
+            $response = $this->send($this->request('GET', $path));
+            $this->assertSame(200, $response->getStatusCode());
+            $body = json_decode((string) $response->getBody(), true);
+            $feedback = $body['data'][0] ?? $body['data'];
+            $this->assertNull($feedback['attributes']['discussionId']);
+            $this->assertFalse($feedback['attributes']['discussionExists']);
+            $this->assertFalse($feedback['attributes']['canViewDiscussion']);
+            $this->assertNull($feedback['relationships']['discussion']['data'] ?? null);
+            $this->assertNotContains('discussions', array_column($body['included'] ?? [], 'type'));
+        }
     }
 
     public function test_visibility_scopes_are_respected_by_creation_and_serialization()
@@ -695,6 +716,19 @@ class FeedbackApiTest extends TestCase
 
         $response = $this->send($this->request('GET', $path, ['authenticatedAs' => 1]));
         $this->assertContains('3', array_column(json_decode((string) $response->getBody(), true)['data'], 'id'));
+    }
+
+    public function test_participant_search_matches_literal_like_characters()
+    {
+        $this->app();
+        User::whereKey(2)->update(['username' => 'trade_user']);
+        $request = $this->request('GET', '/api/discussions/1/trader-participants', ['authenticatedAs' => 4]);
+
+        foreach (['%' => [], 'e_u' => ['2'], 't_ade' => [], '\\' => [], '!' => [], 'ade' => ['2']] as $search => $expected) {
+            $response = $this->send($request->withQueryParams(['filter' => ['q' => $search]]));
+            $this->assertSame(200, $response->getStatusCode());
+            $this->assertSame($expected, array_column(json_decode((string) $response->getBody(), true)['data'], 'id'));
+        }
     }
 
     public function test_participant_selection_respects_extension_post_visibility()

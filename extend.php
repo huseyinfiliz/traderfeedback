@@ -5,7 +5,6 @@ namespace HuseyinFiliz\TraderFeedback;
 use Flarum\Api\Context;
 use Flarum\Api\Endpoint;
 use Flarum\Api\Resource;
-use Flarum\Api\Schema;
 use Flarum\Api\Serializer as ApiSerializer;
 use Flarum\Discussion\Discussion;
 use Flarum\Extend;
@@ -18,6 +17,7 @@ use HuseyinFiliz\TraderFeedback\Api\AddPostBadgeStatsInclude;
 use HuseyinFiliz\TraderFeedback\Api\Resource\FeedbackReportResource;
 use HuseyinFiliz\TraderFeedback\Api\Resource\FeedbackResource;
 use HuseyinFiliz\TraderFeedback\Api\Resource\TraderStatsResource;
+use HuseyinFiliz\TraderFeedback\Api\UserResourceFields;
 use HuseyinFiliz\TraderFeedback\Events\FeedbackCreated;
 use HuseyinFiliz\TraderFeedback\Events\FeedbackUpdated;
 use HuseyinFiliz\TraderFeedback\Listeners\AddUserPreferencesListener;
@@ -151,37 +151,7 @@ return [
 
     // Extend UserResource in Flarum 2
     (new Extend\ApiResource(Resource\UserResource::class))
-        ->fields(fn () => [
-            Schema\Relationship\ToOne::make('traderStats')
-                ->type('trader-stats')
-                ->includable(),
-            Schema\Relationship\ToMany::make('feedbacksReceived')
-                ->type('trader-feedbacks')
-                ->includable(),
-            Schema\Relationship\ToMany::make('feedbacksGiven')
-                ->type('trader-feedbacks')
-                ->includable(),
-            Schema\Boolean::make('canGiveFeedback')
-                ->get(fn (User $user, Context $context) => (bool) (
-                    $context->getActor()->id &&
-                    $context->getActor()->hasPermission('huseyinfiliz-traderfeedback.give') &&
-                    $context->getActor()->id !== $user->id
-                )),
-            Schema\Boolean::make('canReportFeedback')
-                ->get(fn (User $user, Context $context) => (bool) $context->getActor()->hasPermission('huseyinfiliz-traderfeedback.report')),
-            Schema\Boolean::make('canDeleteFeedback')
-                ->get(fn (User $user, Context $context) => (bool) $context->getActor()->hasPermission('huseyinfiliz-traderfeedback.delete')),
-            Schema\Boolean::make('canModerateFeedback')
-                ->get(fn (User $user, Context $context) => (bool) $context->getActor()->hasPermission('huseyinfiliz-traderfeedback.moderate')),
-            Schema\Integer::make('traderFeedbackCount')
-                ->countRelation('feedbacksReceived', fn ($query) => $query->where('is_approved', true)),
-            Schema\Integer::make('pendingFeedbackCount')
-                ->visible(fn (User $user, Context $context) => $context->getActor()->hasPermission('huseyinfiliz-traderfeedback.moderate'))
-                ->countRelation('pendingFeedbacksReceived', fn ($query) => $query->where('is_approved', false)),
-            Schema\Integer::make('pendingReportCount')
-                ->visible(fn (User $user, Context $context) => $context->getActor()->hasPermission('huseyinfiliz-traderfeedback.moderate'))
-                ->countRelation('feedbackReportsReceived', fn ($query) => $query->where('resolved', false)),
-        ])
+        ->fields(UserResourceFields::class)
         ->endpoint(Endpoint\Show::class, fn (Endpoint\Show $endpoint) => $endpoint->addDefaultInclude(['traderStats'])->eagerLoad(['traderStats']))
         ->endpoint(Endpoint\Index::class, fn (Endpoint\Index $endpoint) => $endpoint->addDefaultInclude(['traderStats'])->eagerLoad(['traderStats'])),
 
@@ -210,7 +180,9 @@ return [
                         ->with('groups');
 
                     if (is_string($search) && $search !== '') {
-                        $query->where('users.username', 'like', '%'.$search.'%');
+                        $pattern = strtr($search, ['!' => '!!', '\\' => '!\\', '%' => '!%', '_' => '!_']);
+                        $column = $query->getQuery()->getGrammar()->wrap('users.username');
+                        $query->whereRaw("$column LIKE ? ESCAPE '!'", ['%'.$pattern.'%']);
                     }
 
                     $participants = $query->limit(100)->get();
