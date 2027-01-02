@@ -22,7 +22,10 @@ export function allowsFeedback(discussion: Discussion | undefined): boolean {
   if (!discussion) return false;
 
   const tags = allowedFeedbackTags();
-  if (tags.length && !(discussion as any).tags?.()?.some((tag: any) => tag && tags.includes(tag.id()))) return false;
+  const discussionTags = (discussion as any).tags?.();
+  if (tags.length && (!Array.isArray(discussionTags) || !discussionTags.some((tag: any) => tag && tags.includes(tag.id())))) {
+    return false;
+  }
 
   return !app.forum.attribute('huseyinfiliz.traderfeedback.feedbackOnlyWhenLocked') || Boolean((discussion as any).isLocked?.());
 }
